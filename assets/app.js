@@ -29,7 +29,7 @@
   const PROD_INICIO = ['Briefing completo recebido', 'Peça segue o manual de marca (cores, Poppins / Source Serif 4, versão correta do logo)', 'Texto revisado (ortografia, nomes, datas e horários)', 'Versículo conferido, em itálico, com referência por extenso'];
   const PROD_DIGITAL = ['Legenda escrita (sem emojis)', 'Publicado ou agendado em todas as redes pedidas', 'Solicitante avisado com o link'];
   const PROD_FISICO = ['Solicitante avisado da entrega'];
-  const checklistProducao = (tipo) => [...PROD_INICIO.slice(0, 1), ...(TIPOS[tipo] || TIPOS.arte).prod, ...PROD_INICIO.slice(1), ...(ehFisico(tipo) ? PROD_FISICO : PROD_DIGITAL)];
+  const checklistProducao = (tipo, d = {}) => [...PROD_INICIO.slice(0, 1), ...(TIPOS[tipo] || TIPOS.arte).prod, ...PROD_INICIO.slice(1), ...(ehFisico(tipo) || d.vaiParaRedes === 'Não' ? PROD_FISICO : PROD_DIGITAL)];
 
   // Campos do briefing. obrig: true (todos) ou lista de tipos. tipos: em quais tipos o campo aparece (vazio = todos)
   const CAMPOS_DEM = [
@@ -56,6 +56,7 @@
     { k: 'inscricao', l: 'Inscrição: como, onde e até quando', tipos: ['evento', 'campanha'] },
     { k: 'convidado', l: 'Preletor / convidado (nome completo e título)', tipos: ['evento', 'transmissao', 'podcast', 'video'] },
     { k: 'homenageado', l: 'Quem será homenageado', tipos: ['homenagem'], obrig: ['homenagem'] },
+    { k: 'vaiParaRedes', l: 'Precisa ir para as redes?', t: 'select', opcoes: ['Sim', 'Não'], obrig: true, tipos: TIPOS_DIGITAIS },
     { k: 'prazoPublicacao', l: 'Precisa estar publicado até', lFisico: 'Precisa estar pronto até', t: 'date', obrig: true },
     { k: 'redes', l: 'Onde publicar', t: 'multi', opcoes: () => db.config.redes, tipos: TIPOS_DIGITAIS },
     { k: 'formatos', l: 'Formatos', t: 'multi', opcoes: () => db.config.formatos, tipos: TIPOS_DIGITAIS },
@@ -69,7 +70,20 @@
     { k: 'obs', l: 'Observações', t: 'area', rows: 2 },
   ];
   const opc = (f) => (typeof f.opcoes === 'function' ? f.opcoes() : f.opcoes);
-  const camposDoTipo = (tipo) => CAMPOS_DEM.filter((f) => !f.tipos || !f.tipos.length || f.tipos.includes(tipo)).map((f) => ({ ...f, l: ehFisico(tipo) && f.lFisico ? f.lFisico : f.l, opcoes: f.opcoes ? opc(f) : undefined, obrig: f.obrig === true || (Array.isArray(f.obrig) && f.obrig.includes(tipo)) }));
+  // Demandas digitais: "Precisa ir para as redes?" é obrigatório; o prazo de publicação só é obrigatório se a resposta for Sim.
+  const vaiRedes = (d) => (ehFisico(d.tipo) ? '' : d.vaiParaRedes || '');
+  const rotuloPrazo = (d) => (ehFisico(d.tipo) || vaiRedes(d) === 'Não' ? 'Pronto até' : 'Publicar até');
+  const camposDoTipo = (tipo, v = {}) => {
+    const fis = ehFisico(tipo), vai = fis ? '' : v.vaiParaRedes || '';
+    return CAMPOS_DEM.filter((f) => (!f.tipos || !f.tipos.length || f.tipos.includes(tipo)) && !(vai === 'Não' && ['redes', 'formatos'].includes(f.k))).map((f) => {
+      let l = fis && f.lFisico ? f.lFisico : f.l, obrig = f.obrig === true || (Array.isArray(f.obrig) && f.obrig.includes(tipo));
+      if (f.k === 'prazoPublicacao' && !fis) {
+        obrig = vai === 'Sim';
+        l = vai === 'Sim' ? 'Publicar nas redes até' : vai === 'Não' ? 'Precisa estar pronto até' : 'Se for para as redes, publicar até';
+      }
+      return { ...f, l, opcoes: f.opcoes ? opc(f) : undefined, obrig };
+    });
+  };
 
   const CAMPOS_POST_MET = [
     { k: 'alcance', l: 'Alcance' }, { k: 'visualizacoes', l: 'Visualizações' }, { k: 'curtidas', l: 'Curtidas' },
@@ -101,7 +115,10 @@
   function datasNoDia(iso, ano = +iso.slice(0, 4)) { return datasAno(ano).filter((d) => !d.mensal && iso >= d.inicio && iso <= (d.fim || d.inicio)); }
   function eventosNoDia(iso, rotina = false) { return db.eventos.filter((e) => (rotina || e.tipo !== 'rotina') && iso >= e.data && iso <= (e.fim || e.data)); }
   const postsDoEvento = (id) => db.posts.filter((p) => p.eventoId === id && p.status !== 'Cancelado');
-  function pendenciasInfo(d) { return camposDoTipo(d.tipo).filter((f) => f.obrig).filter((f) => { const v = d[f.k]; return Array.isArray(v) ? !v.length : !v; }); }
+  function migrarDemandas() {
+    for (const d of db.demandas) if (!ehFisico(d.tipo) && !d.vaiParaRedes && !d.avulsa && (d.prazoPublicacao || (d.redes || []).length)) d.vaiParaRedes = 'Sim';
+  }
+  function pendenciasInfo(d) { return camposDoTipo(d.tipo, d).filter((f) => f.obrig).filter((f) => { const v = d[f.k]; return Array.isArray(v) ? !v.length : !v; }); }
   const pedidoEm = (d) => d.solicitadoEm || (d.criadoEm || '').slice(0, 10);
   function foraDoPrazo(d) { if (!d.prazoPublicacao || !pedidoEm(d)) return false; return U.difDias(pedidoEm(d), d.prazoPublicacao) < db.config.prazoMinimoDias; }
 
@@ -419,7 +436,7 @@
           <div class="cd-topo">${UI.chip(d.status, UI.statusClasse(d.status))}<span class="tipo">${esc(TIPOS[d.tipo]?.nome || d.tipo)}</span></div>
           <strong>${esc(d.titulo)}</strong>
           <span class="mudo">${esc(nomeMin(d))} · pedido por ${esc(d.solicitante)}</span>
-          <span class="cd-prazo">${d.prazoPublicacao ? `${ehFisico(d.tipo) ? 'Pronto até' : 'Publicar até'} ${U.fmt(d.prazoPublicacao)} ${ABERTAS.includes(d.status) ? `(${dias < 0 ? `${-dias} dias atrasada` : dias === 0 ? 'hoje' : `em ${dias} dias`})` : ''}` : 'Sem prazo'}</span>
+          <span class="cd-prazo">${d.prazoPublicacao ? `${rotuloPrazo(d)} ${U.fmt(d.prazoPublicacao)} ${ABERTAS.includes(d.status) ? `(${dias < 0 ? `${-dias} dias atrasada` : dias === 0 ? 'hoje' : `em ${dias} dias`})` : ''}` : 'Sem prazo'}</span>
           ${falta.length && ABERTAS.includes(d.status) ? `<span class="falta">Faltam ${falta.length} informações</span>` : ''}
           ${foraDoPrazo(d) ? '<span class="falta">Pedida fora do prazo mínimo</span>' : ''}
         </a>`; }).join('')}</div>` : '<p class="mudo">Nenhuma demanda aqui. Use "+ Nova demanda" quando chegar um pedido.</p>'}`;
@@ -439,11 +456,11 @@
       </form>`;
   }
   function camposDemHTML(tipo, v) {
-    return `<div class="form-grade">${camposDoTipo(tipo).map((f) => UI.campo({ ...f, classe: ['area', 'multi'].includes(f.t) ? 'larg' : '' }, v[f.k])).join('')}</div>`;
+    return `<div class="form-grade">${camposDoTipo(tipo, v).map((f) => UI.campo({ ...f, classe: ['area', 'multi'].includes(f.t) ? 'larg' : '' }, v[f.k])).join('')}</div>`;
   }
   function salvarDemanda() {
     const f = $('#form-dem'), tipo = f.tipo.value;
-    const o = UI.lerForm(f, camposDoTipo(tipo).concat([{ k: 'status' }]));
+    const o = UI.lerForm(f, camposDoTipo(tipo, { vaiParaRedes: f.vaiParaRedes?.value }).concat([{ k: 'status' }]));
     o.tipo = tipo;
     if (!o.titulo) { UI.toast('Dê um título à demanda.'); return; }
     let d = db.demandas.find((x) => x.id === f.dataset.id);
@@ -458,16 +475,16 @@
   }
   function detalheDemanda(d) {
     const t = TIPOS[d.tipo] || TIPOS.arte, falta = pendenciasInfo(d);
-    const campos = camposDoTipo(d.tipo).filter((f) => f.k !== 'titulo' && f.k !== 'ministerioOutro');
+    const campos = camposDoTipo(d.tipo, d).filter((f) => f.k !== 'titulo' && f.k !== 'ministerioOutro');
     const posts = db.posts.filter((p) => p.demandaId === d.id);
-    const prod = checklistProducao(d.tipo), fisico = ehFisico(d.tipo);
+    const prod = checklistProducao(d.tipo, d), fisico = ehFisico(d.tipo);
     const feitos = prod.filter((i) => d.check?.[i]).length;
     const ev = d.eventoId && db.eventos.find((e) => e.id === d.eventoId);
     return `
       <div class="barra"><a class="btn" href="#demandas">‹ Demandas</a><span class="espaco"></span>
         <button class="btn" data-acao="cobrar-info" data-id="${d.id}">${falta.length ? 'Pedir o que falta (WhatsApp)' : 'Copiar resumo'}</button>
         <button class="btn" data-acao="editar-demanda" data-id="${d.id}">Editar</button>
-        ${fisico ? `<button class="btn" data-acao="post-de-demanda" data-id="${d.id}">+ Post de divulgação</button>${ABERTAS.includes(d.status) ? `<button class="btn prim" data-acao="concluir-demanda" data-id="${d.id}">Marcar como entregue</button>` : ''}` : `<button class="btn prim" data-acao="post-de-demanda" data-id="${d.id}">+ Post para esta demanda</button>`}</div>
+        ${fisico || vaiRedes(d) === 'Não' ? `<button class="btn" data-acao="post-de-demanda" data-id="${d.id}">+ Post de divulgação</button>${ABERTAS.includes(d.status) ? `<button class="btn prim" data-acao="concluir-demanda" data-id="${d.id}">Marcar como entregue</button>` : ''}` : `<button class="btn prim" data-acao="post-de-demanda" data-id="${d.id}">+ Post para esta demanda</button>`}</div>
       <div class="grade-2 larga-esq">
         <section class="cartao">
           <div class="cd-topo">${UI.chip(d.status, UI.statusClasse(d.status))}<span class="tipo">${esc(t.nome)}</span>${foraDoPrazo(d) ? UI.chip(`pedida com menos de ${db.config.prazoMinimoDias} dias`, 'alerta') : ''}</div>
@@ -478,7 +495,7 @@
         </section>
         <div>
           <section class="cartao"><h3>O que preciso saber ${falta.length ? `<small class="falta">${falta.length} pendente${falta.length > 1 ? 's' : ''}</small>` : '<small class="ok-txt">completo</small>'}</h3>
-            <ul class="checklist auto">${camposDoTipo(d.tipo).filter((f) => f.obrig).map((f) => `<li class="${falta.includes(f) || falta.some((x) => x.k === f.k) ? '' : 'feito'}">${esc(f.l)}</li>`).join('')}</ul></section>
+            <ul class="checklist auto">${camposDoTipo(d.tipo, d).filter((f) => f.obrig).map((f) => `<li class="${falta.includes(f) || falta.some((x) => x.k === f.k) ? '' : 'feito'}">${esc(f.l)}</li>`).join('')}</ul></section>
           <section class="cartao"><h3>Produção <small>${feitos}/${prod.length}</small></h3>
             <div class="progresso"><span style="width:${(feitos / prod.length) * 100}%"></span></div>
             <ul class="checklist">${prod.map((i) => `<li><label class="check"><input type="checkbox" data-acao-change="check-dem" data-id="${d.id}" data-item="${esc(i)}"${d.check?.[i] ? ' checked' : ''}> ${esc(i)}</label></li>`).join('')}</ul></section>
@@ -487,7 +504,7 @@
       </div>`;
   }
   function textoWhats(tipo, d = null) {
-    const campos = camposDoTipo(tipo).filter((f) => !['solicitante', 'ministerioOutro', 'titulo', 'contato'].includes(f.k));
+    const campos = camposDoTipo(tipo, d || {}).filter((f) => !['solicitante', 'ministerioOutro', 'titulo', 'contato'].includes(f.k));
     const lista = (d ? pendenciasInfo(d) : campos);
     const prazo = db.config.prazoMinimoDias;
     if (d && !lista.length) {
@@ -1318,6 +1335,7 @@
     if (t.dataset.camada) { estado.camadas[t.dataset.camada] = t.checked; render(); return; }
     const fil = t.closest('[data-filtro]');
     if (fil && t.dataset.f) { const f = estado.filtros[fil.dataset.filtro]; f[t.dataset.f] = t.type === 'checkbox' ? t.checked : t.value; if (t.type !== 'search') render(); return; }
+    if (t.name === 'vaiParaRedes' && t.closest('#form-dem')) { const f = $('#form-dem'); const atual = UI.lerForm(f, CAMPOS_DEM.map((x) => ({ ...x, opcoes: x.opcoes ? opc(x) : undefined })).filter((x) => f.querySelector(`[name="${x.k}"]`))); $('#campos-dem').innerHTML = camposDemHTML(f.tipo.value, atual); return; }
     if (t.dataset.acaoChange === 'tipo-dem') { const f = $('#form-dem'); const atual = UI.lerForm(f, CAMPOS_DEM.map((x) => ({ ...x, opcoes: x.opcoes ? opc(x) : undefined })).filter((x) => f.querySelector(`[name="${x.k}"]`))); $('#campos-dem').innerHTML = camposDemHTML(t.value, atual); return; }
     if (t.dataset.acaoChange === 'check-dem') {
       const d = db.demandas.find((x) => x.id === t.dataset.id); d.check = d.check || {}; d.check[t.dataset.item] = t.checked;
@@ -1361,7 +1379,7 @@
     $('#form-login').addEventListener('submit', async (e) => {
       e.preventDefault();
       const b = e.target.querySelector('button'); b.disabled = true; b.textContent = 'Abrindo…';
-      try { db = await Store.entrar($('#senha').value); montar(); if (db.precisaTrocarSenha) { location.hash = '#config'; setTimeout(() => alert('Bem-vinda! Primeiro passo: configure o GitHub e troque a senha provisória (em Configurações).'), 100); } }
+      try { db = await Store.entrar($('#senha').value); migrarDemandas(); montar(); if (db.precisaTrocarSenha) { location.hash = '#config'; setTimeout(() => alert('Bem-vinda! Primeiro passo: configure o GitHub e troque a senha provisória (em Configurações).'), 100); } }
       catch (err) { telaLogin(err.message); }
     });
   }
