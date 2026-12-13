@@ -8,7 +8,7 @@
   const STATUS_POST = ['Ideia', 'Em produção', 'Pronto', 'Agendado', 'Publicado', 'Cancelado'];
   const STATUS_DEM = ['Nova', 'Aguardando informações', 'Em produção', 'Concluída', 'Cancelada'];
   const ABERTAS = ['Nova', 'Aguardando informações', 'Em produção'];
-  const VERSAO = '13/12/2026 · relatório completo para o Conselho';
+  const VERSAO = '13/12/2026 · links e resultados no relatório, público do Meta';
 
   const TIPOS = {
     evento: { nome: 'Divulgação de evento / programação', prod: ['Arte de divulgação (feed)', 'Versão para stories', 'Lembrete na véspera ou no dia', 'Combinar cobertura do evento'] },
@@ -97,8 +97,8 @@
   const engaj = (p) =>['curtidas', 'comentarios', 'compartilhamentos', 'salvamentos'].reduce((s, k) => s + (Number(p.metricas?.[k]) || 0), 0);
 
   const MET_REDES = {
-    Instagram: [['seguidores', 'Seguidores (fim do mês)'], ['novosSeguidores', 'Novos seguidores'], ['stories', 'Stories publicados'], ['alcance', 'Contas alcançadas'], ['visualizacoes', 'Visualizações'], ['interacoes', 'Interações'], ['visitasPerfil', 'Visitas ao perfil'], ['cliquesLink', 'Cliques no link']],
-    Facebook: [['seguidores', 'Seguidores (fim do mês)'], ['novosSeguidores', 'Novos seguidores'], ['stories', 'Stories publicados'], ['alcance', 'Alcance'], ['visualizacoes', 'Visualizações'], ['interacoes', 'Interações']],
+    Instagram: [['seguidores', 'Seguidores (fim do mês)'], ['novosSeguidores', 'Novos seguidores'], ['deixaramDeSeguir', 'Deixaram de seguir'], ['stories', 'Stories publicados'], ['alcance', 'Contas alcançadas'], ['visualizacoes', 'Visualizações'], ['interacoes', 'Interações'], ['visitasPerfil', 'Visitas ao perfil'], ['cliquesLink', 'Cliques no link']],
+    Facebook: [['seguidores', 'Seguidores (fim do mês)'], ['novosSeguidores', 'Novos seguidores'], ['deixaramDeSeguir', 'Deixaram de seguir'], ['stories', 'Stories publicados'], ['alcance', 'Alcance (espectadores)'], ['visualizacoes', 'Visualizações'], ['interacoes', 'Interações com o conteúdo'], ['visitasPerfil', 'Visitas à página'], ['cliquesLink', 'Cliques no link']],
     YouTube: [['seguidores', 'Inscritos (fim do mês)'], ['novosSeguidores', 'Novos inscritos'], ['visualizacoes', 'Visualizações'], ['horas', 'Horas assistidas'], ['aoVivo', 'Pico de pessoas ao vivo']],
     Spotify: [['seguidores', 'Seguidores (fim do mês)'], ['novosSeguidores', 'Novos seguidores'], ['reproducoes', 'Reproduções'], ['ouvintes', 'Ouvintes']],
   };
@@ -596,6 +596,7 @@
         </div><div class="acoes-form"><button class="btn prim" type="button" data-acao="salvar-metricas">Salvar métricas do mês</button></div></section>
       </form>
       <section class="cartao"><h3>Desempenho dos posts publicados em ${U.nomeMes(mes)}</h3>${tabelaPosts(postsMes)}${resumoPorChave(postsMes)}</section>
+      ${publicoHTML() ? `<section class="cartao publico"><h3>Público</h3>${publicoHTML()}<p class="mudo nota">Importe o arquivo de público do Meta (Insights › Público › Exportar) para atualizar.</p></section>` : ''}
       <section class="cartao"><h3>Evolução (12 meses)</h3><div class="graficos">${db.config.redes.map((rede) => UI.barras(ultimos.map((m) => ({ rotulo: U.MESES[+m.slice(5) - 1].slice(0, 3), dica: U.nomeMes(m), valor: reg(rede, m).seguidores })), { titulo: `${rede}: ${rede === 'YouTube' ? 'inscritos' : 'seguidores'}` })).join('')}</div></section>`;
   }
   function tabelaPosts(posts, limite = 0) {
@@ -809,20 +810,37 @@
   }
   const redeNoTexto = (t) => (/instagram|\big\b/.test(t) ? 'Instagram' : /facebook|\bfb\b|pagina/.test(t) ? 'Facebook' : /youtube/.test(t) ? 'YouTube' : /spotify|podcast/.test(t) ? 'Spotify' : '');
   const CAMPO_SERIE = [
+    [/unfollow|deixaram de seguir|deixou de seguir/, 'deixaramDeSeguir'],
     [/novos seguidores|seguidores ganhos|new follow|follows|seguimentos|seguidores|followers/, 'novosSeguidores'],
     [/novos inscritos|inscritos|subscribers/, 'novosSeguidores'],
-    [/alcance|reach/, 'alcance'],
-    [/visitas|profile visit/, 'visitasPerfil'],
-    [/clique|link click/, 'cliquesLink'],
+    [/alcance|reach|viewers|espectadores|contas alcancadas/, 'alcance'],
+    [/visitas|visits|profile visit/, 'visitasPerfil'],
+    [/clique|link click|link tap|toques no link/, 'cliquesLink'],
     [/interac|engajamento|engagement|content interactions/, 'interacoes'],
     [/tempo de exibicao|watch time|horas/, 'horas'],
     [/reproduc|plays|streams|inicios|starts/, 'reproducoes'],
     [/ouvintes|listeners/, 'ouvintes'],
     [/visualiza|impress|views/, 'visualizacoes'],
   ];
+  // Arquivo de público do Meta (cidades, países, idade e gênero): retrato do momento, por rede.
+  function lerPublico(nome, linhas) {
+    const pub = { cidades: [], paises: [], idade: [] }; let sec = '', i = 0;
+    const cheias = (l) => l.filter((c) => c.trim() !== '');
+    while (i < linhas.length) {
+      const l = linhas[i], t = semAcento(l.join(' '));
+      if (cheias(l).length === 1 && !/^\d/.test(cheias(l)[0])) { sec = /cit|cidade/.test(t) ? 'cidades' : /countr|pais/.test(t) ? 'paises' : /age|idade|genero|gender/.test(t) ? 'idade' : ''; i++; continue; }
+      if ((sec === 'cidades' || sec === 'paises') && linhas[i + 1]) { const nums = linhas[i + 1]; pub[sec] = l.map((n, j) => [n.replace(/, Brazil$/, '').replace(/, Brasil$/, ''), numBR(nums[j])]).filter(([n, v]) => n && v !== ''); i += 2; sec = ''; continue; }
+      if (sec === 'idade') { if (/\d/.test(l[0] || '')) pub.idade.push([l[0], numBR(l[1]), numBR(l[2])]); i++; continue; }
+      i++;
+    }
+    const rede = redeNoTexto(semAcento(nome));
+    if (!pub.cidades.length && !pub.idade.length) return { nome, erro: 'Arquivo de público sem cidades nem faixa etária.' };
+    return { nome, tipo: 'Público (cidades, idade e gênero)', itens: [], conta: [], rede, publico: pub };
+  }
   // Lê um arquivo e diz o que ele é: posts (itens) e/ou números do perfil por mês (conta).
   function interpretar({ nome, texto }, mesAlvo) {
     const linhas = U.csv(texto);
+    if (linhas.slice(0, 4).some((l) => /top cities|top countries|age & gender|principais cidades|principais paises|idade e genero|faixa etaria/.test(semAcento(l.join(' '))))) return lerPublico(nome, linhas);
     const h = linhas.findIndex((l, i) => i < 6 && l.filter((c) => c.trim()).length >= 2);
     if (h < 0) return { nome, erro: 'Não reconheci o conteúdo deste arquivo.' };
     const titulo = semAcento(linhas.slice(0, h).map((l) => l.join(' ')).join(' '));
@@ -891,9 +909,14 @@
         const pts = corpo.map((l) => ({ d: dt(v(l, cData)), n: numBR(v(l, i)) })).filter((x) => x.d && x.n !== '').sort((a, b) => a.d.localeCompare(b.d));
         // Total de seguidores dia a dia (números grandes e quase constantes): vale o último dia de cada mês, não a soma.
         const ns = pts.map((x) => x.n), total = campo === 'novosSeguidores' && ns.length > 2 && Math.min(...ns) >= 100 && (Math.max(...ns) - Math.min(...ns)) <= 0.1 * Math.max(...ns);
-        const porMes = {};
-        for (const x of pts) { const k = x.d.slice(0, 7); porMes[k] = total ? x.n : (porMes[k] || 0) + x.n; }
-        for (const [mes, valor] of Object.entries(porMes)) R.conta.push({ mes, rede, campo: total ? 'seguidores' : campo, valor: Math.round(valor * 100) / 100, soma: !total });
+        const porMes = {}, dias = {};
+        for (const x of pts) { const k = x.d.slice(0, 7); porMes[k] = total ? x.n : (porMes[k] || 0) + x.n; (dias[k] = dias[k] || []).push(x.d); }
+        for (const [mes, valor] of Object.entries(porMes)) {
+          // O Meta exporta "últimos 28/30 dias", que costuma pegar pedaços de dois meses. Mês incompleto não substitui o número do mês.
+          const ult = U.addDias(U.mesSeguinte(mes) + '-01', -1), d0 = dias[mes][0], d1 = dias[mes][dias[mes].length - 1];
+          const parcial = !total && (d0 > mes + '-01' || d1 < ult) ? `só de ${U.fmt(d0)} a ${U.fmt(d1)}` : '';
+          R.conta.push({ mes, rede, campo: total ? 'seguidores' : campo, valor: Math.round(valor * 100) / 100, soma: !total, parcial });
+        }
       }
       if (!R.conta.length) return { nome, erro: 'Achei datas, mas não reconheci qual métrica é (alcance, seguidores, visualizações…). Renomeie o arquivo com o nome da métrica e da rede, por exemplo "alcance instagram.csv".' };
       return R;
@@ -945,19 +968,23 @@
           m._res = res; m._itens = itens;
           const novos = itens.filter((i) => !i.post && !i.story).length, nStories = itens.filter((i) => i.story).length;
           const como = { link: 'pelo link', legenda: 'pela legenda', 'título': 'pelo título', data: 'pela data' };
+          let nId = 0; res.forEach((r) => (r.conta || []).forEach((c) => { c._id = nId++; }));
           const todas = res.flatMap((r, ri) => (r.conta || []).map((c) => ({ ...c, ri })));
           const linhasConta = todas.filter((c) => !c.soma || !todas.some((x) => !x.soma && x.mes === c.mes && x.rede === c.rede && x.campo === c.campo));
           prev.innerHTML = `
             <h4>Arquivos</h4><ul class="arquivos-lidos">${res.map((r, ri) => `<li>${r.erro ? '<span class="alerta-txt">✕</span>' : '✓'} <b>${esc(r.nome)}</b> ${r.erro ? `<span class="alerta-txt">${esc(r.erro)}</span>` : `<span class="mudo">${esc(r.tipo)}${r.itens.length ? `, ${r.itens.length} ${r.itens.length === 1 ? 'item' : 'itens'}` : ''}</span>`}
-              ${!r.erro && r.conta.length && r.conta.some((c) => !c.rede) ? `<label> Rede: <select data-rede-arq="${ri}"><option value="">escolha…</option>${db.config.redes.map((x) => `<option>${esc(x)}</option>`).join('')}</select></label>` : ''}</li>`).join('')}</ul>
-            ${linhasConta.length ? `<h4>Números do perfil</h4><div class="rolagem"><table class="tabela compacta"><thead><tr><th>Mês</th><th>Rede</th><th>Métrica</th><th class="n">Valor</th></tr></thead><tbody>${linhasConta.map((c) => `<tr><td>${esc(U.nomeMes(c.mes))}</td><td>${esc(c.rede || '(escolha acima)')}</td><td>${esc(c.rede ? NOME_CAMPO(c.rede, c.campo) : c.campo)}${c.soma ? ' <small class="mudo">soma dos dias</small>' : ''}</td><td class="n">${U.num(c.valor)}</td></tr>`).join('')}</tbody></table></div>
+              ${!r.erro && ((r.conta.length && r.conta.some((c) => !c.rede)) || (r.publico && !r.rede)) ? `<label> Rede: <select data-rede-arq="${ri}"><option value="">escolha…</option>${db.config.redes.map((x) => `<option>${esc(x)}</option>`).join('')}</select></label>` : ''}</li>`).join('')}</ul>
+            ${linhasConta.length ? `<h4>Números do perfil</h4><div class="rolagem"><table class="tabela compacta"><thead><tr><th>Importar</th><th>Mês</th><th>Rede</th><th>Métrica</th><th class="n">Valor</th></tr></thead><tbody>${linhasConta.map((c) => `<tr${c.parcial ? ' class="mudo"' : ''}><td><input type="checkbox" data-conta="${c._id}"${c.parcial ? '' : ' checked'}></td><td>${esc(U.nomeMes(c.mes))}${c.parcial ? `<br><small class="alerta-txt">mês incompleto: ${esc(c.parcial)}</small>` : ''}</td><td>${esc(c.rede || '(escolha acima)')}</td><td>${esc(NOME_CAMPO(c.rede || 'Facebook', c.campo))}${c.soma ? ' <small class="mudo">soma dos dias</small>' : ''}</td><td class="n">${U.num(c.valor)}</td></tr>`).join('')}</tbody></table></div>
+              ${linhasConta.some((c) => c.parcial) ? '<p class="mudo nota">Meses incompletos vêm desmarcados, para não substituir o número do mês inteiro por um pedaço dele. Para ter o mês completo, exporte no Meta o período do dia 1 ao último dia do mês.</p>' : ''}
               ${linhasConta.some((c) => c.soma && c.campo === 'alcance') ? '<p class="mudo nota">O alcance somado dia a dia conta a mesma pessoa mais de uma vez. Se quiser o alcance exato do mês, digite o número que aparece no painel do Meta.</p>' : ''}
               ${res.some((r) => r.totalNoMes) ? `<p class="mudo nota">Os totais do YouTube entram em ${esc(U.nomeMes(mesAlvo))} (o mês aberto em Métricas). Confira se exportou esse período.</p>` : ''}` : ''}
             ${itens.length ? `<h4>Posts, vídeos e episódios</h4><p><b>${itens.length - nStories}</b> posts: <b>${itens.filter((i) => i.post && !i.story).length}</b> casados com o calendário; <b>${novos}</b> sem correspondência.${nStories ? ` <b>${nStories}</b> stories: entram como contagem de stories do mês (não viram posts no calendário).` : ''}</p>
             ${novos ? `<label class="check"><input type="checkbox" id="criar-novos" checked> Criar os ${novos} sem correspondência como posts "Publicado"</label>` : ''}
             <div class="rolagem"><table class="tabela"><thead><tr><th>Data</th><th>Texto</th><th class="n">Alcance / visualiz.</th><th class="n">Interações</th><th>No portal</th></tr></thead><tbody>${itens.slice(0, 150).map((i) => `<tr><td class="nw">${U.fmt(i.data)} <small class="mudo">${esc(i.rede)}</small></td><td>${esc((i.legenda || i.titulo).slice(0, 60))}</td><td class="n">${U.num(i.metricas.alcance !== '' && i.metricas.alcance != null ? i.metricas.alcance : i.metricas.visualizacoes)}</td><td class="n">${U.num(['curtidas', 'comentarios', 'compartilhamentos', 'salvamentos'].reduce((s, k) => s + (Number(i.metricas[k]) || 0), 0))}</td><td>${i.post ? `${UI.chip(como[i.como], 's-agendado')} ${esc(i.post.titulo.slice(0, 40))}` : i.story ? UI.chip('story', 's-pronto') : UI.chip('novo', 's-ideia')}</td></tr>`).join('')}</tbody></table></div>
             <p class="mudo nota">Dica: depois de publicar, cole o link do post (ou do vídeo) no calendário. O casamento pelo link é o mais seguro.</p>` : ''}`;
-          m.querySelector('[data-acao=confirmar-csv]').disabled = !(itens.length || linhasConta.length);
+          const pubs = res.filter((r) => r.publico);
+          if (pubs.length) prev.insertAdjacentHTML('beforeend', `<h4>Público</h4>${pubs.map((r) => `<p><b>${esc(r.rede || 'Rede a escolher')}</b>: ${r.publico.cidades.slice(0, 3).map(([c, v]) => `${esc(c)} ${String(v).replace('.', ',')}%`).join(', ')}${r.publico.idade.length ? `; maior faixa: ${esc(r.publico.idade.slice().sort((a, b) => (b[1] + b[2]) - (a[1] + a[2]))[0][0])} anos` : ''}.</p>`).join('')}`);
+          m.querySelector('[data-acao=confirmar-csv]').disabled = !(itens.length || linhasConta.length || pubs.length);
         });
       },
     });
@@ -966,12 +993,14 @@
     const m = $('.modal-fundo'), itens = m._itens || [], res = m._res || [], criar = $('#criar-novos')?.checked;
     // redes escolhidas para arquivos sem rede identificada
     const semRede = [];
-    res.forEach((r, ri) => { const s = m.querySelector(`[data-rede-arq="${ri}"]`); (r.conta || []).forEach((c) => { if (!c.rede) { if (s?.value) c.rede = s.value; else semRede.push(r.nome); } }); });
+    res.forEach((r, ri) => { const s = m.querySelector(`[data-rede-arq="${ri}"]`); (r.conta || []).forEach((c) => { if (!c.rede) { if (s?.value) c.rede = s.value; else if (m.querySelector(`[data-conta="${c._id}"]`)?.checked !== false) semRede.push(r.nome); } }); if (r.publico && !r.rede) { if (s?.value) r.rede = s.value; else semRede.push(r.nome); } });
     if (semRede.length) { alert('Escolha a rede de: ' + [...new Set(semRede)].join(', ')); return; }
     let at = 0, nv = 0, nc = 0;
     // Totais exatos (ex.: linha Total do YouTube) têm prioridade sobre somas dia a dia.
+    for (const r of res) if (r.publico && r.rede) { db.publico = db.publico || {}; db.publico[r.rede] = { ...r.publico, atualizadoEm: U.hoje() }; nc++; }
     for (const c of res.flatMap((r) => r.conta || []).sort((a, b) => !!b.soma - !!a.soma)) {
-      if (!camposMet(c.rede).some(([k]) => k === c.campo)) continue;
+      if (m.querySelector(`[data-conta="${c._id}"]`)?.checked === false) continue;
+      if (!c.rede || !camposMet(c.rede).some(([k]) => k === c.campo)) continue;
       let r = db.metricas.find((x) => x.mes === c.mes && x.rede === c.rede);
       if (!r) { r = { mes: c.mes, rede: c.rede }; db.metricas.push(r); }
       r[c.campo] = c.valor; nc++;
@@ -1052,6 +1081,19 @@
         <h3>O que não funcionou</h3><p class="pre">${esc(n.naoFuncionou || '—')}</p>
         <h3>Próximos passos</h3><p class="pre">${esc(n.proximos || '—')}</p></section>`;
   }
+  // Links de um post, com o nome da rede de cada um (para clicar no relatório).
+  const linksPost = (p) => String(p.link || '').split(/[\s,;]+/).filter((u) => /^https?:\/\//.test(u)).map((u) => ({ u, rede: /instagram/.test(u) ? 'Instagram' : /facebook|fb\./.test(u) ? 'Facebook' : /youtu/.test(u) ? 'YouTube' : /spotify/.test(u) ? 'Spotify' : 'Link' }));
+  const alcanceDe = (p) => { const a = Number(p.metricas?.alcance), v = Number(p.metricas?.visualizacoes); return a > 0 ? a : v > 0 ? v : null; };
+  function publicoHTML() {
+    const pub = db.publico || {}, redes = Object.keys(pub);
+    if (!redes.length) return '';
+    return redes.map((r) => { const x = pub[r]; const tot = x.idade.reduce((s, [, w, m]) => s + (Number(w) || 0) + (Number(m) || 0), 0) || 100;
+      const mulheres = x.idade.reduce((s, [, w]) => s + (Number(w) || 0), 0);
+      return `<h3>${esc(r)} <small class="mudo">dados de ${U.fmt(x.atualizadoEm, { ano: true })}</small></h3>
+        ${x.cidades.length ? `<p><b>Principais cidades:</b> ${x.cidades.slice(0, 5).map(([c, v]) => `${esc(c)} (${String(v).replace('.', ',')}%)`).join(', ')}.</p>` : ''}
+        ${x.idade.length ? `<p><b>Gênero:</b> ${Math.round(mulheres / tot * 100)}% mulheres e ${100 - Math.round(mulheres / tot * 100)}% homens.</p>
+        <table class="tabela compacta"><thead><tr><th>Faixa etária</th><th class="n">Mulheres</th><th class="n">Homens</th><th class="n">Total</th></tr></thead><tbody>${x.idade.map(([f, w, m]) => `<tr><td>${esc(f)}</td><td class="n">${String(w).replace('.', ',')}%</td><td class="n">${String(m).replace('.', ',')}%</td><td class="n"><b>${String(Math.round(((Number(w) || 0) + (Number(m) || 0)) * 10) / 10).replace('.', ',')}%</b></td></tr>`).join('')}</tbody></table>` : ''}`; }).join('');
+  }
   function relConselho(ini, fim) {
     const dentro = (d) => d && d >= ini && d <= fim;
     const pubs = db.posts.filter((p) => p.status === 'Publicado' && dentro(p.data));
@@ -1109,6 +1151,8 @@
         ${pubs.length || totalStories ? tab(['Formato', 'n:Quantidade'], [...conta(posts, (p) => p.formato || 'Outro'), ...(totalStories ? [['Stories', totalStories]] : [])].map(([f, n]) => [esc(f), String(n)])) : '<p class="mudo">Nenhuma publicação registrada.</p>'}
       </section>
 
+      ${publicoHTML() ? `<section><h2>Quem nos acompanha</h2>${publicoHTML()}</section>` : ''}
+
       <section><h2>Assuntos tratados</h2>
         ${Object.keys(porLinha).length ? tab(['Linha editorial', 'n:Publicações', 'Exemplos'], Object.entries(porLinha).sort((a, b) => b[1].length - a[1].length).map(([l, ps]) => [esc(l), String(ps.length), esc(ps.slice(0, 3).map((p) => p.titulo).join('; ')) ])) : '<p class="mudo">Nenhuma publicação no período.</p>'}
         ${datasTrab.length ? `<p><b>Datas e campanhas trabalhadas:</b> ${datasTrab.map(esc).join(', ')}.</p>` : ''}
@@ -1129,7 +1173,13 @@
       <section><h2>Destaques</h2>${tabelaPosts(posts, 5)}${editavel(k + ':destaques', 'Comente os destaques: campanhas, coberturas, retorno da igreja…')}</section>
       ${meses.some((m) => db.meses[m] && (db.meses[m].funcionou || db.meses[m].naoFuncionou)) ? `<section><h2>Aprendizados registrados</h2>${meses.filter((m) => db.meses[m] && (db.meses[m].funcionou || db.meses[m].naoFuncionou)).map((m) => `<h3>${U.nomeMesCap(m)}</h3>${db.meses[m].funcionou ? `<p class="pre"><b>Deu certo:</b> ${esc(db.meses[m].funcionou)}</p>` : ''}${db.meses[m].naoFuncionou ? `<p class="pre"><b>A melhorar:</b> ${esc(db.meses[m].naoFuncionou)}</p>` : ''}`).join('')}</section>` : ''}
       <section><h2>Próximos passos e pedidos ao Conselho</h2>${editavel(k + ':proximos', 'Planos para o próximo período, necessidades (equipamentos, voluntários, aprovações)…')}</section>
-      <section class="quebra"><h2>Anexo: publicações do período</h2>${posts.length ? tab(['Data', 'Publicação', 'Linha', 'Redes', 'Formato'], [...posts].sort((a, b) => a.data.localeCompare(b.data)).map((p) => [`<span class="nw">${U.fmt(p.data)}</span>`, esc(p.titulo), esc(p.linha || ''), esc((p.redes || []).join(', ')), esc(p.formato || '')])) : '<p class="mudo">Nenhuma publicação registrada.</p>'}</section>`;
+      <section class="quebra"><h2>Anexo: publicações do período</h2>${posts.length ? (() => {
+        const lin = [...posts].sort((a, b) => a.data.localeCompare(b.data)).map((p) => { const ls = linksPost(p), al = alcanceDe(p), en = engaj(p);
+          return [`<span class="nw">${U.fmt(p.data)}</span>`, (ls.length ? `<a href="${esc(ls[0].u)}" target="_blank" rel="noopener">${esc(p.titulo)}</a>` : esc(p.titulo)) + (ls.length > 1 ? ` <small>${ls.slice(1).map((l) => `<a href="${esc(l.u)}" target="_blank" rel="noopener">${esc(l.rede)}</a>`).join(' · ')}</small>` : ''), esc(p.linha || ''), esc((p.redes || []).join(', ')), esc(p.formato || ''), al == null ? '—' : U.num(al), al == null && !en ? '—' : U.num(en)]; });
+        const comRes = posts.filter((p) => alcanceDe(p) != null);
+        const med = (f) => (comRes.length ? U.num(Math.round(comRes.reduce((s, p) => s + f(p), 0) / comRes.length)) : '—');
+        return tab(['Data', 'Publicação', 'Linha', 'Redes', 'Formato', 'n:Alcance', 'n:Interações'], lin) + (comRes.length ? `<p class="media-rel"><b>Média por publicação</b> (${comRes.length} com resultados importados): alcance ${med(alcanceDe)} e ${med(engaj)} interações.</p>` : '') + '<p class="mudo nota">Clique no título para abrir a publicação. Alcance usa o número de visualizações quando o alcance não existe (vídeos e episódios).</p>';
+      })() : '<p class="mudo">Nenhuma publicação registrada.</p>'}</section>`;
   }
   function textoRelatorio() {
     const el = $('#relatorio'); if (!el) return '';
