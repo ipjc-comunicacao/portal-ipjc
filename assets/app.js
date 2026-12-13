@@ -36,6 +36,7 @@
     { k: 'titulo', l: 'Título da demanda', obrig: true, ph: 'Ex.: Divulgação do Retiro de Homens' },
     { k: 'solicitante', l: 'Quem pediu', obrig: true },
     { k: 'contato', l: 'Contato de quem pediu', ph: 'WhatsApp ou e-mail' },
+    { k: 'solicitadoEm', l: 'Quando foi pedido', t: 'date', ajuda: 'Para pedidos antigos, coloque a data em que chegaram. O prazo mínimo é contado a partir dela.' },
     { k: 'ministerio', l: 'Ministério / sociedade', t: 'select', obrig: true, opcoes: () => db.config.ministerios },
     { k: 'ministerioOutro', l: 'Se "Outros", qual?', tipos: [] },
     { k: 'objetivo', l: 'Objetivo: o que queremos que as pessoas façam?', lFisico: 'Objetivo / ocasião: para que será usado?', t: 'area', rows: 2, obrig: true, ph: 'Ex.: que os homens se inscrevam até 20/02' },
@@ -101,7 +102,8 @@
   function eventosNoDia(iso, rotina = false) { return db.eventos.filter((e) => (rotina || e.tipo !== 'rotina') && iso >= e.data && iso <= (e.fim || e.data)); }
   const postsDoEvento = (id) => db.posts.filter((p) => p.eventoId === id && p.status !== 'Cancelado');
   function pendenciasInfo(d) { return camposDoTipo(d.tipo).filter((f) => f.obrig).filter((f) => { const v = d[f.k]; return Array.isArray(v) ? !v.length : !v; }); }
-  function foraDoPrazo(d) { if (!d.prazoPublicacao || !d.criadoEm) return false; return U.difDias(d.criadoEm.slice(0, 10), d.prazoPublicacao) < db.config.prazoMinimoDias; }
+  const pedidoEm = (d) => d.solicitadoEm || (d.criadoEm || '').slice(0, 10);
+  function foraDoPrazo(d) { if (!d.prazoPublicacao || !pedidoEm(d)) return false; return U.difDias(pedidoEm(d), d.prazoPublicacao) < db.config.prazoMinimoDias; }
 
   function revisarTexto(t) {
     const avisos = [];
@@ -425,7 +427,7 @@
 
   function formDemanda(d, pre = {}) {
     const tipo = d?.tipo || pre.tipo || 'evento';
-    const v = d || { status: 'Nova', tipo, redes: ['Instagram', 'Facebook'], criadoEm: new Date().toISOString(), ...pre };
+    const v = d ? { ...d, solicitadoEm: pedidoEm(d) } : { status: 'Nova', tipo, redes: ['Instagram', 'Facebook'], criadoEm: new Date().toISOString(), solicitadoEm: U.hoje(), ...pre };
     return `
       <form id="form-dem" class="cartao form-grade" data-id="${esc(d?.id || '')}" data-evento="${esc(v.eventoId || '')}">
         <div class="campo larg"><label for="f_tipo">Tipo de demanda <span class="obrig">*</span></label>
@@ -470,7 +472,7 @@
         <section class="cartao">
           <div class="cd-topo">${UI.chip(d.status, UI.statusClasse(d.status))}<span class="tipo">${esc(t.nome)}</span>${foraDoPrazo(d) ? UI.chip(`pedida com menos de ${db.config.prazoMinimoDias} dias`, 'alerta') : ''}</div>
           <h2>${esc(d.titulo)}</h2>
-          <p class="mudo">${esc(nomeMin(d))} · pedido por ${esc(d.solicitante)}${d.contato ? ' (' + esc(d.contato) + ')' : ''} em ${U.fmt(d.criadoEm, { ano: true })}</p>
+          <p class="mudo">${esc(nomeMin(d))} · pedido por ${esc(d.solicitante)}${d.contato ? ' (' + esc(d.contato) + ')' : ''} em ${U.fmt(pedidoEm(d), { ano: true })}</p>
           ${ev ? `<p>Evento da agenda: <strong>${U.fmt(ev.data)}</strong> – ${esc(ev.titulo)}</p>` : ''}
           <dl class="briefing">${campos.map((f) => { const v = d[f.k]; const vazio = Array.isArray(v) ? !v.length : !v; return `<dt>${esc(f.l)}${f.obrig ? ' *' : ''}</dt><dd class="${vazio && f.obrig ? 'falta' : vazio ? 'mudo' : ''}">${vazio ? (f.obrig ? 'falta' : '—') : esc(Array.isArray(v) ? v.join(', ') : f.t === 'date' ? U.fmt(v, { ano: true }) : f.k === 'ministerio' ? nomeMin(d) : v)}</dd>`; }).join('')}</dl>
         </section>
@@ -670,7 +672,7 @@
     } else if (evs.length) certo.push(`Todas as ${evs.length} programações do mês tiveram divulgação.`);
 
     // Demandas e manual de marca
-    const dms = db.demandas.filter((d) => (d.criadoEm || '').startsWith(mes));
+    const dms = db.demandas.filter((d) => pedidoEm(d).startsWith(mes));
     const fora = dms.filter(foraDoPrazo).length;
     if (fora) { atencao.push(`${fora} de ${dms.length} pedidos chegaram com menos de ${db.config.prazoMinimoDias} dias de antecedência.`); testar.push(`Relembrar os ministérios do prazo de ${db.config.prazoMinimoDias} dias, enviando o formulário de pedido pelo WhatsApp.`); }
     const comEmoji = pub.filter((p) => U.temEmoji(p.legenda)).length;
@@ -1028,7 +1030,7 @@
   function relConselho(ini, fim) {
     const dentro = (d) => d && d >= ini && d <= fim;
     const posts = db.posts.filter((p) => p.status === 'Publicado' && dentro(p.data));
-    const dems = db.demandas.filter((d) => dentro((d.criadoEm || '').slice(0, 10)) || dentro((d.concluidaEm || '').slice(0, 10)));
+    const dems = db.demandas.filter((d) => dentro(pedidoEm(d)) || dentro((d.concluidaEm || '').slice(0, 10)));
     const concl = dems.filter((d) => d.status === 'Concluída');
     const eventosDiv = db.eventos.filter((e) => dentro(e.data) && e.tipo === 'evento');
     const divulgados = eventosDiv.filter((e) => db.posts.some((p) => p.eventoId === e.id && p.status === 'Publicado'));
@@ -1054,7 +1056,7 @@
       <section><h2>Demandas por ministério e sociedade</h2>${Object.keys(porMin).length ? `<table class="tabela"><thead><tr><th>Ministério</th><th class="n">Recebidas</th><th class="n">Concluídas</th></tr></thead><tbody>${Object.entries(porMin).sort((a, b) => b[1].total - a[1].total).map(([m, v]) => `<tr><td>${esc(m)}</td><td class="n">${v.total}</td><td class="n">${v.concl}</td></tr>`).join('')}</tbody></table>` : '<p class="mudo">Nenhuma demanda registrada no período.</p>'}</section>
       ${(() => {
         const ent = db.demandas.filter((d) => d.status === 'Concluída' && dentro((d.concluidaEm || '').slice(0, 10))).sort((a, b) => (a.concluidaEm || '').localeCompare(b.concluidaEm || ''));
-        const and = db.demandas.filter((d) => ABERTAS.includes(d.status) && (d.criadoEm || '').slice(0, 10) <= fim).sort((a, b) => (a.prazoPublicacao || '9').localeCompare(b.prazoPublicacao || '9'));
+        const and = db.demandas.filter((d) => ABERTAS.includes(d.status) && pedidoEm(d) <= fim).sort((a, b) => (a.prazoPublicacao || '9').localeCompare(b.prazoPublicacao || '9'));
         if (!ent.length && !and.length) return '';
         const porTipo = {}; ent.forEach((d) => { const t = nomeTipoCurto(d.tipo); porTipo[t] = (porTipo[t] || 0) + 1; });
         return `<section><h2>Artes, materiais e demandas atendidas</h2>
