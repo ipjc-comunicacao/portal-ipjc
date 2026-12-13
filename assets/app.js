@@ -8,7 +8,7 @@
   const STATUS_POST = ['Ideia', 'Em produção', 'Pronto', 'Agendado', 'Publicado', 'Cancelado'];
   const STATUS_DEM = ['Nova', 'Aguardando informações', 'Em produção', 'Concluída', 'Cancelada'];
   const ABERTAS = ['Nova', 'Aguardando informações', 'Em produção'];
-  const VERSAO = '13/12/2026 · demandas com "Precisa ir para as redes?"';
+  const VERSAO = '13/12/2026 · botão Marcar como concluída';
 
   const TIPOS = {
     evento: { nome: 'Divulgação de evento / programação', prod: ['Arte de divulgação (feed)', 'Versão para stories', 'Lembrete na véspera ou no dia', 'Combinar cobertura do evento'] },
@@ -485,7 +485,8 @@
       <div class="barra"><a class="btn" href="#demandas">‹ Demandas</a><span class="espaco"></span>
         <button class="btn" data-acao="cobrar-info" data-id="${d.id}">${falta.length ? 'Pedir o que falta (WhatsApp)' : 'Copiar resumo'}</button>
         <button class="btn" data-acao="editar-demanda" data-id="${d.id}">Editar</button>
-        ${fisico || vaiRedes(d) === 'Não' ? `<button class="btn" data-acao="post-de-demanda" data-id="${d.id}">+ Post de divulgação</button>${ABERTAS.includes(d.status) ? `<button class="btn prim" data-acao="concluir-demanda" data-id="${d.id}">Marcar como entregue</button>` : ''}` : `<button class="btn prim" data-acao="post-de-demanda" data-id="${d.id}">+ Post para esta demanda</button>`}</div>
+        ${fisico || vaiRedes(d) === 'Não' ? `<button class="btn" data-acao="post-de-demanda" data-id="${d.id}">+ Post de divulgação</button>` : `<button class="btn${ABERTAS.includes(d.status) ? '' : ' prim'}" data-acao="post-de-demanda" data-id="${d.id}">+ Post para esta demanda</button>`}
+        ${ABERTAS.includes(d.status) ? `<button class="btn prim" data-acao="concluir-demanda" data-id="${d.id}">${fisico || vaiRedes(d) === 'Não' ? 'Marcar como entregue' : 'Marcar como concluída'}</button>` : `<button class="btn" data-acao="reabrir-demanda" data-id="${d.id}">Reabrir</button>`}</div>
       <div class="grade-2 larga-esq">
         <section class="cartao">
           <div class="cd-topo">${UI.chip(d.status, UI.statusClasse(d.status))}<span class="tipo">${esc(t.nome)}</span>${foraDoPrazo(d) ? UI.chip(`pedida com menos de ${db.config.prazoMinimoDias} dias`, 'alerta') : ''}</div>
@@ -1227,7 +1228,8 @@
     },
     'briefing-whats': () => UI.modal({ titulo: 'Formulário para WhatsApp', largura: 'larga', corpo: `<div class="barra"><select id="tipo-whats">${Object.entries(TIPOS).map(([k, t]) => `<option value="${k}">${esc(t.nome)}</option>`).join('')}</select></div><pre class="whats" id="prev-whats">${esc(textoWhats('evento'))}</pre>`, rodape: '<span class="espaco"></span><button class="btn prim" data-acao="copiar-whats">Copiar</button>' }),
     'copiar-whats': () => U.copiar($('#prev-whats').textContent),
-    'concluir-demanda': (el) => { const d = db.demandas.find((x) => x.id === el.dataset.id); d.status = 'Concluída'; d.concluidaEm = new Date().toISOString(); salvar(`Demanda concluída: ${d.titulo}`); UI.toast('Demanda marcada como entregue.'); render(); },
+    'concluir-demanda': (el) => { const d = db.demandas.find((x) => x.id === el.dataset.id); d.status = 'Concluída'; d.concluidaEm = new Date().toISOString(); salvar(`Demanda concluída: ${d.titulo}`); UI.toast('Demanda concluída.'); render(); },
+    'reabrir-demanda': (el) => { const d = db.demandas.find((x) => x.id === el.dataset.id); d.status = 'Em produção'; delete d.concluidaEm; salvar(`Demanda reaberta: ${d.titulo}`); UI.toast('Demanda reaberta.'); render(); },
     'cobrar-info':(el) => U.copiar(textoWhats(db.demandas.find((x) => x.id === el.dataset.id).tipo, db.demandas.find((x) => x.id === el.dataset.id))),
     'ano-datas': (el) => { estado.filtros.datas.ano = +el.dataset.ano; render(); },
     'ocultar-data': (el) => { const id = el.dataset.id; db.datasOcultas = db.datasOcultas.includes(id) ? db.datasOcultas.filter((x) => x !== id) : [...db.datasOcultas, id]; salvar('Datas ocultas'); render(); },
