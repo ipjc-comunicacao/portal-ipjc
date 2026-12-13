@@ -8,6 +8,7 @@
   const STATUS_POST = ['Ideia', 'Em produção', 'Pronto', 'Agendado', 'Publicado', 'Cancelado'];
   const STATUS_DEM = ['Nova', 'Aguardando informações', 'Em produção', 'Concluída', 'Cancelada'];
   const ABERTAS = ['Nova', 'Aguardando informações', 'Em produção'];
+  const VERSAO = '13/12/2026 · demandas com "Precisa ir para as redes?"';
 
   const TIPOS = {
     evento: { nome: 'Divulgação de evento / programação', prod: ['Arte de divulgação (feed)', 'Versão para stories', 'Lembrete na véspera ou no dia', 'Combinar cobertura do evento'] },
@@ -1129,6 +1130,7 @@
     const c = Store.cfg || {}, cf = db.config;
     const lista = (k, l, ajuda) => `<div class="campo larg"><label for="cfg_${k}">${l}</label><textarea id="cfg_${k}" name="${k}" rows="5">${esc((cf[k] || []).join('\n'))}</textarea><small>${ajuda || 'Um item por linha.'}</small></div>`;
     return `
+      <p class="mudo nota">Versão do portal: ${esc(VERSAO)}</p>
       <div class="grade-2">
         <section class="cartao"><h3>Sincronização com o GitHub</h3>
           <p class="mudo">Os dados ficam criptografados no arquivo <code>data/db.enc.json</code> do seu repositório. Para gravar, o portal precisa de um token do GitHub. Ele fica guardado só neste aparelho, cifrado com a sua senha.</p>
