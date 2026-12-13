@@ -11,7 +11,7 @@ Portal pessoal para planejar e acompanhar as redes sociais da Igreja Presbiteria
 - **Publicações e legendas**: o histórico do que foi publicado, com busca nas legendas para reaproveitar textos.
 - **Datas comemorativas**: o calendário oficial da IPB, as datas cristãs móveis, as campanhas de conscientização de cada mês e datas civis, com uma ideia de conteúdo para cada uma. As datas são calculadas para qualquer ano.
 - **Métricas**: números mensais por rede, análise do que deu certo ou não, e importação dos arquivos exportados do Meta, do YouTube Studio e do Spotify.
-- **Relatórios**: relatório mensal de métricas e relatório para o Conselho, prontos para salvar em PDF ou copiar como texto.
+- **Relatórios**: relatório mensal de métricas e relatório completo para o Conselho (seguidores, números das redes, formatos, stories, assuntos tratados, demandas recebidas e entregues, o que está em andamento), prontos para salvar em PDF ou copiar como texto.
 - **Checklists e marca**: revisor de legenda com as regras do manual (sem emojis, referência bíblica por extenso etc.), checklist antes de publicar e consulta rápida de cores e fontes.
 
 ## Importar dados das redes
