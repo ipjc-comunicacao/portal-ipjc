@@ -8,7 +8,7 @@
   const STATUS_POST = ['Ideia', 'Em produção', 'Pronto', 'Agendado', 'Publicado', 'Cancelado'];
   const STATUS_DEM = ['Nova', 'Aguardando informações', 'Em produção', 'Concluída', 'Cancelada'];
   const ABERTAS = ['Nova', 'Aguardando informações', 'Em produção'];
-  const VERSAO = '13/12/2026 · links e resultados no relatório, público do Meta';
+  const VERSAO = '14/12/2026 · resumo das demandas recebidas no relatório';
 
   const TIPOS = {
     evento: { nome: 'Divulgação de evento / programação', prod: ['Arte de divulgação (feed)', 'Versão para stories', 'Lembrete na véspera ou no dia', 'Combinar cobertura do evento'] },
@@ -1161,8 +1161,13 @@
       </section>
 
       <section><h2>Demandas</h2>
-        <p>${dems.length ? `Foram recebidas <b>${dems.length}</b> ${dems.length === 1 ? 'demanda' : 'demandas'} no período${foraPrazo ? `, das quais <b>${foraPrazo}</b> chegaram com menos de ${db.config.prazoMinimoDias} dias de antecedência` : ''}.` : 'Nenhuma demanda recebida no período.'}
+        <p>${dems.length ? `Foram recebidas <b>${dems.length}</b> ${dems.length === 1 ? 'demanda' : 'demandas'} no período${foraPrazo ? `, ${foraPrazo === 1 ? 'sendo que' : 'das quais'} <b>${foraPrazo}</b> ${foraPrazo === 1 ? 'chegou' : 'chegaram'} com menos de ${db.config.prazoMinimoDias} dias de antecedência` : ''}.` : 'Nenhuma demanda recebida no período.'}
           ${ent.length ? ` ${ent.length === 1 ? 'Foi entregue' : 'Foram entregues'} <b>${ent.length}</b> ${ent.length === 1 ? 'item' : 'itens'}: ${conta(ent, (d) => nomeTipoCurto(d.tipo)).map(([t, n]) => `${esc(t.toLowerCase())} (${n})`).join(', ')}.` : ''}</p>
+        ${dems.length ? `<h3>Recebidas no período</h3>${tab(['Pedido em', 'Demanda', 'Ministério', 'Situação'], [...dems].sort((a, b) => pedidoEm(a).localeCompare(pedidoEm(b))).map((d) => {
+          const resumo = [nomeTipoCurto(d.tipo), (d.objetivo || d.textoBase || '').replace(/\s+/g, ' ').trim(), d.prazoPublicacao ? `${rotuloPrazo(d).toLowerCase()} ${U.fmt(d.prazoPublicacao)}` : '', foraDoPrazo(d) ? 'pedida fora do prazo mínimo' : ''].filter(Boolean);
+          const curto = (t) => (t.length > 140 ? t.slice(0, 137).replace(/\s\S*$/, '') + '…' : t);
+          return [`<span class="nw">${U.fmt(pedidoEm(d))}</span>`, `<b>${esc(d.titulo)}</b><br><small class="mudo">${resumo.map((t) => esc(curto(t))).join(' · ')}</small>`, esc(nomeMin(d)), esc(d.status === 'Concluída' ? `Entregue ${U.fmt(d.concluidaEm)}` : d.status)];
+        }))}` : ''}
         ${(() => { const pm = {}; [...dems, ...ent].forEach((d) => { const m = nomeMin(d); pm[m] = pm[m] || { rec: new Set(), ent: new Set() }; if (dems.includes(d)) pm[m].rec.add(d.id); if (ent.includes(d)) pm[m].ent.add(d.id); });
           return Object.keys(pm).length ? `<h3>Por ministério e sociedade</h3>${tab(['Ministério', 'n:Recebidas', 'n:Entregues'], Object.entries(pm).sort((a, b) => b[1].rec.size + b[1].ent.size - a[1].rec.size - a[1].ent.size).map(([m, v]) => [esc(m), String(v.rec.size), String(v.ent.size)]))}` : ''; })()}
         ${ent.length ? `<h3>Entregues</h3>${tab(['Entregue em', 'Item', 'Tipo', 'Ministério'], ent.map((d) => [`<span class="nw">${U.fmt(d.concluidaEm)}</span>`, esc(d.titulo) + (d.quantidade ? ` <small class="mudo">(${esc(d.quantidade)})</small>` : '') + (d.avulsa ? ' <small class="mudo">· sem pedido formal</small>' : ''), esc(nomeTipoCurto(d.tipo)), esc(nomeMin(d))]))}` : ''}
