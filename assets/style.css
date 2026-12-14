@@ -354,3 +354,14 @@ body.com-modal { overflow: hidden; }
 .folha a { color: var(--petroleo); text-decoration: none; border-bottom: 1px solid var(--azul-claro); }
 .folha .media-rel { margin-top: .6rem; }
 @media print { .folha a { color: var(--noite); } }
+
+/* Modo de visualização */
+.selo-leitor { font-size: .8rem; color: var(--profundo); background: var(--creme); border-radius: 99px; padding: .3rem .8rem; }
+.lateral-pe .quem { color: #a9c3ca; font-size: .8rem; margin: 0 0 .4rem; }
+.ver-post { display: grid; gap: .7rem; }
+.campo-ver span { display: block; font-size: .78rem; color: var(--profundo); font-weight: 500; }
+.campo-ver .pre { white-space: pre-wrap; margin: .2rem 0 0; }
+.lista-simples { list-style: none; padding: 0; margin: 0; display: grid; gap: .4rem; }
+.modo-leitor .dia { cursor: default; }
+.acessos-lista { list-style: none; padding: 0; margin: 0 0 1rem; display: grid; gap: .4rem; }
+.acessos-lista li { display: flex; align-items: center; gap: .6rem; }

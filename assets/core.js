@@ -1,7 +1,8 @@
 // Núcleo: criptografia, armazenamento (GitHub + cópia local) e utilitários.
 (function () {
   const enc = new TextEncoder(), dec = new TextDecoder();
-  const b64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf)));
+  // Em partes: o Safari não aceita converter mais de 64 KB de uma vez.
+  const b64 = (buf) => { const u = new Uint8Array(buf); let s = ''; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode.apply(null, u.subarray(i, i + 8192)); return btoa(s); };
   const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
   const ITER = 310000;
 
@@ -20,6 +21,27 @@
     const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(pacote.iv) }, key, unb64(pacote.ct));
     return JSON.parse(dec.decode(pt));
   }
+  // ---------- Acessos de visualização ----------
+  // Os dados de visualização são cifrados com uma chave aleatória (dek). Cada pessoa tem um "slot":
+  // a dek cifrada com a senha dela. Quem tem a senha de visualização abre só esse arquivo, nunca os dados completos.
+  const novaChave = () => b64(crypto.getRandomValues(new Uint8Array(32)));
+  async function chaveDek(dekB64, usos) { return crypto.subtle.importKey('raw', unb64(dekB64), 'AES-GCM', false, usos); }
+  async function criarSlot(senha, dekB64) {
+    const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
+    const key = await derivar(senha, salt);
+    return { salt: b64(salt), iv: b64(iv), ct: b64(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, unb64(dekB64))) };
+  }
+  async function abrirSlot(slot, senha) {
+    const key = await derivar(senha, unb64(slot.salt));
+    return b64(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(slot.iv) }, key, unb64(slot.ct)));
+  }
+  async function cifrarDek(obj, dekB64) {
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    return { iv: b64(iv), ct: b64(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await chaveDek(dekB64, ['encrypt']), enc.encode(JSON.stringify(obj)))) };
+  }
+  async function decifrarDek(pac, dekB64) {
+    return JSON.parse(dec.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(pac.iv) }, await chaveDek(dekB64, ['decrypt']), unb64(pac.ct))));
+  }
 
   // ---------- GitHub ----------
   function repoPadrao() {
@@ -28,8 +50,9 @@
     return { owner: '', repo: '' };
   }
   const CAMINHO = 'data/db.enc.json';
-  async function gh(cfg, metodo, corpo) {
-    const url = `https://api.github.com/repos/${cfg.owner}/${cfg.repo}/contents/${CAMINHO}`;
+  const CAMINHO_VISAO = 'data/visao.enc.json';
+  async function gh(cfg, metodo, corpo, caminho = CAMINHO) {
+    const url = `https://api.github.com/repos/${cfg.owner}/${cfg.repo}/contents/${caminho}`;
     const r = await fetch(url + (metodo === 'GET' ? `?ref=${cfg.branch || 'main'}&t=${Date.now()}` : ''), {
       method: metodo,
       headers: { Accept: 'application/vnd.github+json', ...(cfg.token ? { Authorization: `Bearer ${cfg.token}` } : {}) },
@@ -88,26 +111,54 @@
       const copia = localStorage.getItem(LS_COPIA);
       if (copia) { try { const c = JSON.parse(copia); dbLocal = await decifrar(c.pacote, senha); this.pendente = !!c.pendente; } catch {} }
 
-      this.senhaDivergente = false;
-      if (!dbRemoto && !dbLocal) throw new Error('Senha incorreta.');
-      if (cfgSalva && !cfgAbriu) {
-        // A senha abre os dados do GitHub, mas este aparelho guardou as configurações com outra senha
-        // (por exemplo, a senha foi trocada aqui sem sincronizar). Guarda a cópia antiga antes de seguir.
-        if (!confirm('Esta senha abre os dados do GitHub, mas este aparelho tem configurações salvas com outra senha (provavelmente a senha nova, trocada sem sincronizar).\n\nSe você trocou a senha neste aparelho, cancele e entre com a senha nova.\n\nEntrar mesmo assim com esta senha? O token do GitHub precisará ser colado de novo.')) throw new Error('Entre com a senha nova que você definiu neste aparelho.');
+      this.senhaDivergente = false; this.leitor = null; this.cfgMigrar = false;
+      if (!dbRemoto && !dbLocal) {
+        // Não é a senha principal: pode ser uma senha de visualização.
+        const v = await this.abrirVisao(senha);
+        if (v) { this.leitor = v.nome; this.db = v.db; this.senha = null; this.cfg = { token: '' }; return this.db; }
+        throw new Error('Senha incorreta.');
+      }
+      if (cfgSalva && !cfgAbriu && dbRemoto) {
+        // A senha abre os dados do GitHub, mas este aparelho guardou o token com outra senha (a senha foi trocada).
+        // Pede a senha anterior para manter o token; sem ela, o token precisa ser colado de novo.
+        const ant = prompt('A senha do portal foi trocada. Este aparelho guardou o token do GitHub com a senha anterior.\n\nDigite a senha ANTERIOR para manter o token (ou deixe em branco e cole o token de novo em Configurações):');
+        let manteve = false;
+        if (ant) { try { this.cfg = await decifrar(JSON.parse(cfgSalva), ant); manteve = true; this.cfgMigrar = true; } catch { alert('A senha anterior não confere. Cole o token de novo em Configurações.'); } }
+        if (!manteve) { localStorage.setItem(LS_CFG + '.anterior', cfgSalva); this.cfg = { ...repoPadrao(), branch: 'main', token: '' }; }
         if (copia) localStorage.setItem(LS_COPIA + '.anterior', copia);
         localStorage.removeItem(LS_COPIA);
         dbLocal = null; this.pendente = false;
       }
       if (remoto && !dbRemoto) {
-        // Os dados deste aparelho estão com uma senha diferente da do GitHub (troca de senha ainda não enviada).
-        // Usa a cópia local e envia ao GitHub na próxima sincronização.
-        this.db = dbLocal; this.sha = remoto.sha; this.pendente = true; this.senhaDivergente = true;
+        // A cópia deste aparelho abre, mas a do GitHub não: a senha foi trocada em outro lugar. Nunca reenviar dados com a senha antiga.
+        if (copia && this.pendente) localStorage.setItem(LS_COPIA + '.anterior', copia);
+        throw new Error('Esta é a senha antiga. A senha do portal foi trocada: entre com a senha nova.');
       } else if (dbLocal && this.pendente && (!dbRemoto || (dbLocal.updatedAt || '') > (dbRemoto.updatedAt || ''))) this.db = dbLocal;
       else { this.db = dbRemoto || dbLocal; this.pendente = false; }
       if (!this.db) throw new Error('Nenhum dado encontrado. Confira se o arquivo data/db.enc.json existe no repositório.');
       this.senha = senha;
       Migrar(this.db);
       return this.db;
+    },
+
+    async abrirVisao(senha) {
+      let pac = null; const c = { ...repoPadrao(), branch: 'main', token: '' };
+      if (c.owner) { try { pac = JSON.parse(deB64((await gh(c, 'GET', null, CAMINHO_VISAO)).content)); } catch {} }
+      if (!pac && location.protocol !== 'file:') { try { const r = await fetch(`${CAMINHO_VISAO}?t=${Date.now()}`); if (r.ok) pac = await r.json(); } catch {} }
+      if (!pac || !pac.slots) return null;
+      for (let i = 0; i < pac.slots.length; i++) {
+        try { const dek = await abrirSlot(pac.slots[i], senha); const db = await decifrarDek(pac, dek); return { nome: db.nomes?.[i] || 'Visualização', db }; } catch {}
+      }
+      return null;
+    },
+    // Publica o arquivo de visualização (só o que a pessoa pode ver), cifrado com a chave dos acessos.
+    async publicarVisao(dados, acessos) {
+      if (!this.cfg?.token || !this.cfg.owner) return false;
+      const pac = { v: 1, tipo: 'visao', slots: acessos.usuarios.map((u) => ({ ...u.slot })), ...(await cifrarDek(dados, acessos.dek)) };
+      let atual = null;
+      try { atual = await gh(this.cfg, 'GET', null, CAMINHO_VISAO); } catch (e) { if (e.status !== 404) throw e; }
+      await gh(this.cfg, 'PUT', { message: 'Atualiza a visualização', content: paraB64(JSON.stringify(pac)), branch: this.cfg.branch || 'main', ...(atual ? { sha: atual.sha } : {}) }, CAMINHO_VISAO);
+      return true;
     },
 
     async salvarConfig() { localStorage.setItem(LS_CFG, JSON.stringify(await cifrar(this.cfg, this.senha))); },
@@ -123,6 +174,9 @@
         let atual = null;
         try { atual = await gh(this.cfg, 'GET'); } catch (e) { if (e.status !== 404) throw e; }
         if (atual && this.sha && atual.sha !== this.sha) {
+          // Se o arquivo do GitHub não abre com a senha deste aparelho, a senha foi trocada em outro lugar: nunca sobrescrever.
+          let abre = true; try { await decifrar(JSON.parse(deB64(atual.content)), this.senha); } catch { abre = false; }
+          if (!abre) { UI.status('A senha do portal foi trocada em outro aparelho. Bloqueie o portal e entre com a senha nova.', 'erro'); alert('A senha do portal foi trocada em outro aparelho.\n\nNada foi sobrescrito. Clique em "Bloquear portal" e entre com a senha nova.'); return false; }
           if (!confirm('O arquivo no GitHub mudou desde que você abriu o portal (talvez por outro aparelho). Salvar mesmo assim e substituir?')) { UI.status('Não sincronizado: conflito.', 'erro'); return false; }
         }
         const r = await gh(this.cfg, 'PUT', { message: msg, content: paraB64(JSON.stringify(pacote)), branch: this.cfg.branch || 'main', ...(atual ? { sha: atual.sha } : {}) });
@@ -218,7 +272,7 @@
     },
   };
 
-  window.Cripto = { cifrar, decifrar };
+  window.Cripto = { cifrar, decifrar, novaChave, criarSlot };
   window.Store = Store;
   window.U = U;
   window.Migrar = Migrar;

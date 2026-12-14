@@ -42,6 +42,10 @@ O portal abre em tela cheia, com a barra inferior Painel, Calendário, **+**, De
 
 Além dos tipos digitais, há **Material impresso** (banner, faixa, cartaz, flyer), **Lembrança / brinde** e **Slides / telão**. Esses pedem tamanho, quantidade, material, local de uso, orçamento e fornecedor, e têm checklist de produção próprio (arquivo para gráfica, prova, retirada). Use **Marcar como entregue** ao concluir. Para algo feito sem pedido formal (uma arte para o WhatsApp, slides de última hora), use **Registrar algo já feito**, em Demandas ou no botão **+**. Os prazos aparecem na camada *Prazos de demandas* do calendário e no relatório do Conselho, na seção *Artes, materiais e demandas atendidas*, com o resumo por tipo, a lista do que foi entregue e o que está em andamento.
 
+## Acessos de visualização
+
+Em **Configurações › Acessos de visualização**, crie um acesso com o nome e uma senha para outra pessoa (por exemplo, a liderança do próximo ano). Ela entra no mesmo endereço com a senha dela e vê só o **calendário editorial** e as **demandas em aberto**, sem poder editar. O portal publica para ela um arquivo separado (`data/visao.enc.json`), criptografado, que contém apenas isso: métricas, relatórios, contatos e configurações não vão nesse arquivo. Ao remover um acesso, a chave é trocada e a pessoa não consegue mais abrir.
+
 ## Como a senha protege os dados
 
 O repositório precisa ser **público** para o GitHub Pages funcionar no plano gratuito. Por isso os dados **não ficam em texto aberto**: o arquivo `data/db.enc.json` é criptografado (AES-256-GCM, com a chave derivada da sua senha por PBKDF2). Quem abrir o repositório vê o código do portal e um arquivo ilegível. Sem a senha não há como ler, nem mesmo para você: se esquecer a senha, os dados não podem ser recuperados.

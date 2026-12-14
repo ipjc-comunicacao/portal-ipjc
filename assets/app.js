@@ -3,12 +3,13 @@
   const { $, $$ } = UI;
   const esc = U.esc;
   let db = null;
+  let leitor = null; // nome de quem entrou com senha de visualização (só leitura)
 
   // ================== CONSTANTES ==================
   const STATUS_POST = ['Ideia', 'Em produção', 'Pronto', 'Agendado', 'Publicado', 'Cancelado'];
   const STATUS_DEM = ['Nova', 'Aguardando informações', 'Em produção', 'Concluída', 'Cancelada'];
   const ABERTAS = ['Nova', 'Aguardando informações', 'Em produção'];
-  const VERSAO = '14/12/2026 · resumo das demandas recebidas no relatório';
+  const VERSAO = '14/12/2026 · acessos de visualização';
 
   const TIPOS = {
     evento: { nome: 'Divulgação de evento / programação', prod: ['Arte de divulgação (feed)', 'Versão para stories', 'Lembrete na véspera ou no dia', 'Combinar cobertura do evento'] },
@@ -107,7 +108,7 @@
   // ================== HELPERS DE DADOS ==================
   const salvar = (() => {
     let t = null;
-    const fn = (msg) => { UI.status('Alterações pendentes…'); clearTimeout(t); t = setTimeout(() => { t = null; Store.salvar(msg); }, 1200); };
+    const fn = (msg) => { if (leitor) return; UI.status('Alterações pendentes…'); clearTimeout(t); t = setTimeout(async () => { t = null; if (await Store.salvar(msg)) publicarVisao(); }, 1200); };
     fn.pendente = () => !!t;
     return fn;
   })();
@@ -161,27 +162,79 @@
   };
   const estado = { mes: U.hoje().slice(0, 7), camadas: { posts: true, entregas: true, eventos: true, rotina: false, ipb: true, crista: true, civil: true, campanha: true, igreja: true }, vistaCal: 'grade', filtros: {} };
 
+  // ================== ACESSO DE VISUALIZAÇÃO ==================
+  // O que a pessoa de visualização recebe: calendário (posts, programação, datas) e demandas em aberto. Sem métricas, relatórios nem contatos.
+  const pega = (o, ks) => Object.fromEntries(ks.filter((k) => o[k] !== undefined).map((k) => [k, o[k]]));
+  function montarVisao() {
+    return {
+      version: 1, visao: true, nomes: (db.config.acessos?.usuarios || []).map((u) => u.nome),
+      config: pega(db.config, ['redes', 'linhas', 'formatos', 'ministerios', 'prazoMinimoDias']),
+      eventos: db.eventos, temas: db.temas, datasCustom: db.datasCustom, datasOcultas: db.datasOcultas,
+      posts: db.posts.filter((p) => p.status !== 'Cancelado').map((p) => pega(p, ['id', 'titulo', 'data', 'hora', 'redes', 'formato', 'status', 'linha', 'legenda', 'link', 'demandaId', 'eventoId', 'dataComemorativa'])),
+      demandas: db.demandas.filter((d) => ABERTAS.includes(d.status)).map((d) => pega(d, ['id', 'titulo', 'tipo', 'ministerio', 'ministerioOutro', 'solicitante', 'status', 'prazoPublicacao', 'solicitadoEm', 'criadoEm', 'objetivo', 'publico', 'vaiParaRedes', 'redes', 'formatos', 'textoBase', 'versiculo', 'tamanho', 'quantidade', 'material', 'localUso', 'eventoId', 'check'])),
+    };
+  }
+  let ultimaVisao = null;
+  async function publicarVisao(forcar = false) {
+    const ac = db.config.acessos;
+    if (!ac || !ac.dek || (!ac.usuarios.length && !forcar && !ac.publicada)) return;
+    const dados = ac.usuarios.length ? montarVisao() : { vazio: true };
+    const marca = JSON.stringify(dados) + '|' + ac.usuarios.map((u) => u.id).join(',');
+    if (!forcar && marca === ultimaVisao) return;
+    try { if (await Store.publicarVisao(dados, ac)) { ultimaVisao = marca; ac.publicada = true; } }
+    catch (e) { console.error(e); UI.status('Dados salvos, mas a visualização não foi atualizada: ' + e.message, 'erro'); }
+  }
+  function verPost(id) {
+    const p = db.posts.find((x) => x.id === id); if (!p) return;
+    const linha = (l, v) => (v ? `<div class="campo-ver"><span>${esc(l)}</span><div>${v}</div></div>` : '');
+    const links = String(p.link || '').split(/[\s,;]+/).filter((u) => /^https?:\/\//.test(u));
+    UI.modal({ titulo: p.titulo || '(sem título)', corpo: `<div class="ver-post">
+      ${linha('Data', esc(U.fmt(p.data, { ano: true }) + (p.hora ? ' às ' + p.hora : '')))}${linha('Situação', UI.chip(p.status, UI.statusClasse(p.status)))}
+      ${linha('Redes', esc((p.redes || []).join(', ')))}${linha('Formato', esc(p.formato || ''))}${linha('Linha editorial', esc(p.linha || ''))}
+      ${linha('Legenda', p.legenda ? `<p class="pre">${esc(p.legenda)}</p>` : '')}
+      ${linha('Link', links.map((u) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(u.replace(/^https?:\/\/(www\.)?/, '').slice(0, 50))}</a>`).join('<br>'))}</div>` });
+  }
+  function detalheLeitor(d) {
+    const campos = camposDoTipo(d.tipo, d).filter((f) => !['titulo', 'ministerioOutro', 'contato'].includes(f.k) && d[f.k] && (!Array.isArray(d[f.k]) || d[f.k].length));
+    const prod = checklistProducao(d.tipo, d), feitos = prod.filter((x) => d.check?.[x]).length;
+    const posts = db.posts.filter((p) => p.demandaId === d.id);
+    return `<div class="barra"><a class="btn" href="#demandas">‹ Demandas</a></div>
+      <div class="grade-2 larga-esq"><section class="cartao">
+        <div class="cd-topo">${UI.chip(d.status, UI.statusClasse(d.status))}<span class="tipo">${esc(TIPOS[d.tipo]?.nome || d.tipo)}</span></div>
+        <h2>${esc(d.titulo)}</h2><p class="mudo">${esc(nomeMin(d))} · pedido por ${esc(d.solicitante || '—')} em ${U.fmt(pedidoEm(d), { ano: true })}</p>
+        <dl class="briefing">${campos.map((f) => `<dt>${esc(f.l)}</dt><dd>${Array.isArray(d[f.k]) ? esc(d[f.k].join(', ')) : f.t === 'date' ? U.fmt(d[f.k], { ano: true }) : esc(d[f.k])}</dd>`).join('')}</dl></section>
+        <div><section class="cartao"><h3>Produção ${feitos}/${prod.length}</h3><div class="progresso"><span style="width:${prod.length ? Math.round(feitos / prod.length * 100) : 0}%"></span></div>
+          <ul class="checklist auto">${prod.map((x) => `<li class="${d.check?.[x] ? 'feito' : ''}">${esc(x)}</li>`).join('')}</ul></section>
+        ${posts.length ? `<section class="cartao"><h3>Posts desta demanda</h3><ul class="lista-simples">${posts.map((p) => `<li><button class="link" data-acao="editar-post" data-id="${p.id}">${esc(p.titulo)}</button> <small class="mudo">${U.fmt(p.data)} · ${esc(p.status)}</small></li>`).join('')}</ul></section>` : ''}</div></div>`;
+  }
+  const ACOES_LEITOR = ['mes', 'vista-cal', 'editar-post', 'sair', 'menu', 'fechar'];
+
   function montar() {
     document.body.innerHTML = `
       <div class="app">
         <aside class="lateral">
           <a class="marca" href="#painel"><img src="assets/logo-branco.svg" alt="Igreja Presbiteriana em Jardim Camburi"><span>Portal de Comunicação</span></a>
-          <nav>${Object.entries(ROTAS).map(([k, r]) => `<a href="#${k}" data-rota="${k}"><span class="ic" aria-hidden="true">${r.ic}</span>${r.nome}</a>`).join('')}</nav>
-          <div class="lateral-pe"><button class="link" data-acao="sair">Bloquear portal</button></div>
+          <nav>${Object.entries(ROTAS).filter(([k]) => !leitor || ['calendario', 'demandas'].includes(k)).map(([k, r]) => `<a href="#${k}" data-rota="${k}"><span class="ic" aria-hidden="true">${r.ic}</span>${r.nome}</a>`).join('')}</nav>
+          <div class="lateral-pe">${leitor ? `<p class="quem">Visualização: ${esc(leitor)}</p>` : ''}<button class="link" data-acao="sair">${leitor ? 'Sair' : 'Bloquear portal'}</button></div>
         </aside>
         <div class="principal">
           <header class="topo"><button class="icone menu" data-acao="menu" aria-label="Menu">☰</button><h1 id="titulo"></h1><div id="status" class="status" aria-live="polite"></div>
-            <div class="acoes-topo"><button class="btn" data-acao="nova-demanda">+ Demanda</button><button class="btn prim" data-acao="novo-post">+ Post</button></div></header>
+            ${leitor ? '<div class="acoes-topo"><span class="selo-leitor">Somente visualização</span></div>' : '<div class="acoes-topo"><button class="btn" data-acao="nova-demanda">+ Demanda</button><button class="btn prim" data-acao="novo-post">+ Post</button></div>'}</header>
           <main id="conteudo"></main>
         </div>
-        <nav class="abas" aria-label="Navegação rápida">
+        ${leitor ? `<nav class="abas leitor" aria-label="Navegação rápida">
+          <a href="#calendario" data-rota="calendario"><span aria-hidden="true">▦</span>Calendário</a>
+          <a href="#demandas" data-rota="demandas"><span aria-hidden="true">✎</span>Demandas</a>
+          <button data-acao="sair"><span aria-hidden="true">⏻</span>Sair</button>
+        </nav>` : `<nav class="abas" aria-label="Navegação rápida">
           <a href="#painel" data-rota="painel"><span aria-hidden="true">◧</span>Painel</a>
           <a href="#calendario" data-rota="calendario"><span aria-hidden="true">▦</span>Calendário</a>
           <button data-acao="menu-novo" class="aba-novo" aria-label="Criar novo"><span aria-hidden="true">+</span></button>
           <a href="#demandas" data-rota="demandas"><span aria-hidden="true">✎</span>Demandas</a>
           <button data-acao="menu"><span aria-hidden="true">☰</span>Mais</button>
-        </nav>
+        </nav>`}
       </div>`;
+    document.body.classList.toggle('modo-leitor', !!leitor);
     window.addEventListener('hashchange', render);
     document.addEventListener('click', onClick);
     document.addEventListener('change', onChange);
@@ -195,8 +248,8 @@
 
   function render() {
     const [rota, arg] = (location.hash.slice(1) || 'painel').split('/');
-    const r = ROTAS[rota] || ROTAS.painel;
-    $$('.lateral nav a, .abas a').forEach((a) => a.classList.toggle('ativo', a.dataset.rota === rota));
+    const r = leitor ? (['calendario', 'demandas'].includes(rota) ? ROTAS[rota] : ROTAS.calendario) : ROTAS[rota] || ROTAS.painel;
+    $$('.lateral nav a, .abas a').forEach((a) => a.classList.toggle('ativo', a.dataset.rota === (leitor && !['calendario', 'demandas'].includes(rota) ? 'calendario' : rota)));
     $('#titulo').textContent = r.nome;
     document.body.classList.remove('menu-aberto');
     $('#conteudo').innerHTML = r.f(arg);
@@ -296,7 +349,7 @@
       ${tema ? `<div class="faixa-tema">${esc(tema.tema)}</div>` : ''}
       ${campanhas.length ? `<div class="campanhas">${campanhas.map((x) => `<span class="camp" style="--c:${x.cor || '#C49A3C'}" title="${esc(x.ideia || '')}">${esc(x.nome)}</span>`).join('')}</div>` : ''}
       ${corpo}
-      <p class="resumo-mes">${posts.length} posts no mês${porStatus.length ? ': ' + porStatus.map(([s, n]) => `${n} ${s.toLowerCase()}`).join(' · ') : ''}. <button class="link" data-acao="exportar-mes" data-mes="${ym}">Exportar planejamento do mês (CSV)</button></p>`;
+      <p class="resumo-mes">${posts.length} posts no mês${porStatus.length ? ': ' + porStatus.map(([s, n]) => `${n} ${s.toLowerCase()}`).join(' · ') : ''}. ${leitor ? '' : `<button class="link" data-acao="exportar-mes" data-mes="${ym}">Exportar planejamento do mês (CSV)</button>`}</p>`;
   }
 
   function abrirDia(iso) {
@@ -417,8 +470,8 @@
 
   // ================== DEMANDAS ==================
   function vDemandas(id) {
-    if (id === 'nova') return formDemanda(null);
-    if (id) { const d = db.demandas.find((x) => x.id === id); return d ? detalheDemanda(d) : '<p>Demanda não encontrada.</p>'; }
+    if (id === 'nova' && !leitor) return formDemanda(null);
+    if (id) { const d = db.demandas.find((x) => x.id === id); return d ? (leitor ? detalheLeitor(d) : detalheDemanda(d)) : '<p>Demanda não encontrada ou já concluída.</p>'; }
     const f = estado.filtros.dem || (estado.filtros.dem = { status: 'abertas', min: '', busca: '' });
     const hoje = U.hoje();
     const lista = db.demandas.filter((d) => (f.status === 'abertas' ? ABERTAS.includes(d.status) : !f.status || d.status === f.status) && (!f.min || d.ministerio === f.min) && (!f.busca || JSON.stringify(d).toLowerCase().includes(f.busca.toLowerCase())))
@@ -428,7 +481,7 @@
         <select data-f="status"><option value="abertas"${f.status === 'abertas' ? ' selected' : ''}>Abertas</option><option value=""${!f.status ? ' selected' : ''}>Todas</option>${STATUS_DEM.map((s) => `<option${f.status === s ? ' selected' : ''}>${s}</option>`).join('')}</select>
         <select data-f="min"><option value="">Todos os ministérios</option>${db.config.ministerios.map((m) => `<option${f.min === m ? ' selected' : ''}>${esc(m)}</option>`).join('')}</select>
         <input type="search" data-f="busca" placeholder="Buscar…" value="${esc(f.busca)}">
-        <span class="espaco"></span><button class="btn" data-acao="briefing-whats">Formulário para WhatsApp</button><button class="btn" data-acao="producao-avulsa">Registrar algo já feito</button><a class="btn prim" href="#demandas/nova">+ Nova demanda</a>
+        <span class="espaco"></span>${leitor ? '' : '<button class="btn" data-acao="briefing-whats">Formulário para WhatsApp</button><button class="btn" data-acao="producao-avulsa">Registrar algo já feito</button><a class="btn prim" href="#demandas/nova">+ Nova demanda</a>'}
       </div>
       ${lista.length ? `<div class="cards">${lista.map((d) => {
         const falta = pendenciasInfo(d), venc = d.prazoPublicacao && d.prazoPublicacao < hoje && ABERTAS.includes(d.status);
@@ -1245,6 +1298,12 @@
           <div class="acoes-form"><button class="btn prim" data-acao="trocar-senha">Trocar senha</button></div>
           <h3>Backup</h3><div class="acoes-form"><button class="btn" data-acao="backup">Baixar backup (criptografado)</button><button class="btn" data-acao="restaurar">Restaurar backup</button></div></section>
       </div>
+      <section class="cartao"><h3>Acessos de visualização</h3>
+        <p class="mudo">Para outra pessoa acompanhar o trabalho sem poder editar. Ela entra no mesmo endereço do portal com a senha dela e vê só o <b>calendário editorial</b> e as <b>demandas em aberto</b>. Métricas, relatórios, contatos e configurações não vão para ela: o arquivo que ela abre contém apenas isso. O que você salvar aparece para ela alguns minutos depois.</p>
+        ${(cf.acessos?.usuarios || []).length ? `<ul class="acessos-lista">${cf.acessos.usuarios.map((u) => `<li><b>${esc(u.nome)}</b> <small class="mudo">desde ${U.fmt(u.criadoEm, { ano: true })}</small><button class="link" data-acao="ver-senha-acesso" data-id="${u.id}">ver senha</button><button class="link alerta-txt" data-acao="remover-acesso" data-id="${u.id}">remover</button></li>`).join('')}</ul>` : '<p>Nenhum acesso criado.</p>'}
+        ${c.token ? `<form id="form-acesso" class="form-grade">${UI.campo({ k: 'nome', l: 'Nome da pessoa', ph: 'Ex.: Fulana (liderança 2027)' })}${UI.campo({ k: 'senha', l: 'Senha dela (mín. 8 caracteres)', t: 'text' })}</form>
+        <div class="acoes-form"><button class="btn prim" data-acao="criar-acesso">Criar acesso</button></div>` : '<p class="alerta-txt">Configure a sincronização com o GitHub neste aparelho para criar acessos.</p>'}
+      </section>
       <section class="cartao"><h3>Instalar como aplicativo</h3>
         ${window._instalar ? '<p><button class="btn prim" data-acao="instalar">Instalar o portal neste aparelho</button></p>' : ''}
         <div class="grade-2"><div><h4>Android (Chrome)</h4><p>Abra o endereço do portal, toque no menu <b>⋮</b> e escolha <b>Instalar app</b> ou <b>Adicionar à tela inicial</b>.</p></div>
@@ -1365,6 +1424,28 @@
       catch (e) { alert('Não consegui acessar: ' + e.message); }
     },
     'salvar-gh': async () => { Object.assign(Store.cfg, UI.lerForm($('#form-gh'), [{ k: 'owner' }, { k: 'repo' }, { k: 'branch' }, { k: 'token' }])); await Store.salvarConfig(); await Store.salvar('Sincroniza dados'); render(); },
+    'criar-acesso': async () => {
+      const f = $('#form-acesso'), nome = f.nome.value.trim(), senha = f.senha.value;
+      if (!nome) return alert('Escreva o nome da pessoa.');
+      if (senha.length < 8) return alert('Use uma senha com pelo menos 8 caracteres.');
+      if (senha === Store.senha) return alert('Essa é a sua senha. Escolha uma senha diferente para a outra pessoa.');
+      const ac = db.config.acessos || (db.config.acessos = { dek: Cripto.novaChave(), usuarios: [] });
+      if (ac.usuarios.some((u) => u.senha === senha)) return alert('Essa senha já é usada por outro acesso.');
+      UI.status('Criando acesso…');
+      ac.usuarios.push({ id: U.id(), nome, senha, criadoEm: U.hoje(), slot: await Cripto.criarSlot(senha, ac.dek) });
+      salvar(`Cria acesso de visualização: ${nome}`); render();
+      alert(`Acesso criado para ${nome}.\n\nEm alguns minutos, ela já pode entrar no mesmo endereço do portal com a senha:\n${senha}`);
+    },
+    'ver-senha-acesso': (el) => { const u = db.config.acessos.usuarios.find((x) => x.id === el.dataset.id); alert(`Senha de ${u.nome}:\n${u.senha}`); },
+    'remover-acesso': async (el) => {
+      const ac = db.config.acessos, u = ac.usuarios.find((x) => x.id === el.dataset.id);
+      if (!confirm(`Remover o acesso de ${u.nome}? Ela não vai mais conseguir entrar.`)) return;
+      // Troca a chave: quem saiu não consegue abrir as próximas versões, nem guardando a chave antiga.
+      ac.usuarios = ac.usuarios.filter((x) => x.id !== u.id);
+      ac.dek = Cripto.novaChave();
+      for (const x of ac.usuarios) x.slot = await Cripto.criarSlot(x.senha, ac.dek);
+      salvar(`Remove acesso de visualização: ${u.nome}`); render(); UI.toast('Acesso removido.');
+    },
     'trocar-senha': async () => {
       const f = $('#form-senha'), n = f.nova.value, c = f.conf.value;
       if (n.length < 10) return alert('Use pelo menos 10 caracteres.');
@@ -1428,7 +1509,8 @@
     if (document.body.classList.contains('menu-aberto') && !e.target.closest('.lateral') && !e.target.closest('[data-acao=menu]')) { document.body.classList.remove('menu-aberto'); e.preventDefault(); return; }
     const el = e.target.closest('[data-acao]');
     if (!el || el.tagName === 'SELECT' || (el.tagName === 'INPUT' && el.type !== 'button')) return;
-    const fn = A[el.dataset.acao]; if (!fn) return;
+    if (leitor && !ACOES_LEITOR.includes(el.dataset.acao)) return;
+    const fn = leitor && el.dataset.acao === 'editar-post' ? (x) => verPost(x.dataset.id) : A[el.dataset.acao]; if (!fn) return;
     if (el.tagName === 'A' && !el.getAttribute('href')?.startsWith('#')) return;
     e.preventDefault(); fn(el, e);
   }
@@ -1481,7 +1563,7 @@
     $('#form-login').addEventListener('submit', async (e) => {
       e.preventDefault();
       const b = e.target.querySelector('button'); b.disabled = true; b.textContent = 'Abrindo…';
-      try { db = await Store.entrar($('#senha').value); migrarDemandas(); montar(); if (db.precisaTrocarSenha) { location.hash = '#config'; setTimeout(() => alert('Bem-vinda! Primeiro passo: configure o GitHub e troque a senha provisória (em Configurações).'), 100); } }
+      try { db = await Store.entrar($('#senha').value); leitor = Store.leitor; if (!leitor) migrarDemandas(); if (Store.cfgMigrar) await Store.salvarConfig(); if (leitor) estado.filtros.dem = { status: 'abertas', min: '', busca: '' }; montar(); if (db.precisaTrocarSenha) { location.hash = '#config'; setTimeout(() => alert('Bem-vinda! Primeiro passo: configure o GitHub e troque a senha provisória (em Configurações).'), 100); } }
       catch (err) { telaLogin(err.message); }
     });
   }
