@@ -9,7 +9,7 @@
   const STATUS_POST = ['Ideia', 'Em produção', 'Pronto', 'Agendado', 'Publicado', 'Cancelado'];
   const STATUS_DEM = ['Nova', 'Aguardando informações', 'Em produção', 'Concluída', 'Cancelada'];
   const ABERTAS = ['Nova', 'Aguardando informações', 'Em produção'];
-  const VERSAO = '15/12/2026 · visualização ampliada e novas datas';
+  const VERSAO = '15/12/2026 · recuperar o que não sincronizou';
 
   const TIPOS = {
     evento: { nome: 'Divulgação de evento / programação', prod: ['Arte de divulgação (feed)', 'Versão para stories', 'Lembrete na véspera ou no dia', 'Combinar cobertura do evento'] },
@@ -282,6 +282,7 @@
           ${atrasadas.map((d) => `<li><a href="#demandas/${d.id}">Demanda vencida: ${esc(d.titulo)} (prazo ${U.fmt(d.prazoPublicacao)})</a></li>`).join('')}
           ${abertas.filter((d) => pendenciasInfo(d).length).map((d) => `<li><a href="#demandas/${d.id}">Faltam informações em "${esc(d.titulo)}": ${pendenciasInfo(d).map((f) => esc(f.l.split(':')[0].toLowerCase())).join(', ')}</a></li>`).join('')}
           ${alertasAgenda.length ? `<li><a href="#programacao">${alertasAgenda.length} itens da agenda com data a conferir</a></li>` : ''}
+          ${Store.copiasAntigas().length > +(localStorage.getItem('ipjc.copias.conferidas') || 0) ? `<li><button class="link" data-acao="recuperar-copias">Este aparelho guardou uma cópia de antes da troca de senha: confira se falta algo</button></li>` : ''}
         `;
     const kpi = (n, l, href, cls = '') => `<a class="kpi ${cls}" href="${href}"><strong>${n}</strong><span>${l}</span></a>`;
     return `
@@ -1331,7 +1332,9 @@
         <section class="cartao"><h3>Senha</h3><p class="mudo">A mesma senha abre o portal e criptografa os dados. Se esquecer, não há como recuperar: guarde-a num gerenciador de senhas.</p>
           <form id="form-senha" class="form-grade">${UI.campo({ k: 'nova', l: 'Nova senha (mín. 10 caracteres)', t: 'password' })}${UI.campo({ k: 'conf', l: 'Repita a senha', t: 'password' })}</form>
           <div class="acoes-form"><button class="btn prim" data-acao="trocar-senha">Trocar senha</button></div>
-          <h3>Backup</h3><div class="acoes-form"><button class="btn" data-acao="backup">Baixar backup (criptografado)</button><button class="btn" data-acao="restaurar">Restaurar backup</button></div></section>
+          <h3>Backup</h3><div class="acoes-form"><button class="btn" data-acao="backup">Baixar backup (criptografado)</button><button class="btn" data-acao="restaurar">Restaurar backup</button></div>
+          <h3>Recuperar o que não sincronizou</h3><p class="mudo">Se algo que você criou neste aparelho sumiu (por exemplo, depois de uma troca de senha), confira as cópias que ficaram guardadas aqui.${Store.copiasAntigas().length ? ` Há ${Store.copiasAntigas().length} ${Store.copiasAntigas().length > 1 ? 'cópias guardadas' : 'cópia guardada'}.` : ' Nenhuma cópia antiga guardada.'}</p>
+          <div class="acoes-form"><button class="btn" data-acao="recuperar-copias"${Store.copiasAntigas().length ? '' : ' disabled'}>Conferir cópias deste aparelho</button></div></section>
       </div>
       <section class="cartao"><h3>Acessos de visualização</h3>
         <p class="mudo">Para outra pessoa acompanhar o trabalho sem poder editar. Ela entra no mesmo endereço do portal com a senha dela e vê só o <b>calendário editorial</b> e as <b>demandas em aberto</b>. Métricas, relatórios, contatos e configurações não vão para ela: o arquivo que ela abre contém apenas isso. O que você salvar aparece para ela alguns minutos depois.</p>
@@ -1353,7 +1356,50 @@
   }
 
   // ================== AÇÕES ==================
+  // ================== RECUPERAR CÓPIAS DESTE APARELHO ==================
+  const COLS_REC = { demandas: 'Demanda', posts: 'Post', eventos: 'Programação', datasCustom: 'Data da IPJC' };
+  function faltandoEm(antigo) {
+    const out = [];
+    for (const [col, rot] of Object.entries(COLS_REC)) {
+      const ids = new Set((db[col] || []).map((x) => x.id));
+      for (const it of antigo?.[col] || []) if (it && it.id && !ids.has(it.id)) out.push({ col, rot, it });
+    }
+    return out;
+  }
+  let recuperaveis = [];
+  function mostrarRecuperacao(itens, origem) {
+    const vistos = new Set(); recuperaveis = itens.filter((x) => { const k = x.col + ':' + x.it.id; if (vistos.has(k)) return false; vistos.add(k); return true; });
+    if (!recuperaveis.length) { alert(`Conferi ${origem}: nada ficou de fora. Tudo o que estava ali já está no portal.`); return; }
+    const desc = (x) => { const i = x.it, dt = i.criadoEm || i.data || i.inicio || ''; return `<b>${esc(i.titulo || i.nome || '(sem título)')}</b> <small class="mudo">${esc(x.rot)}${x.col === 'demandas' && i.tipo ? ' · ' + esc(nomeTipoCurto(i.tipo)) : ''}${dt ? ' · ' + U.fmt(dt.slice(0, 10), { ano: true }) : ''}${i.status ? ' · ' + esc(i.status) : ''}</small>`; };
+    UI.modal({ titulo: 'Itens que não chegaram ao GitHub', corpo: `<p>Encontrei em ${esc(origem)} itens que não estão no portal. Marque o que quer trazer de volta (desmarque o que você excluiu de propósito):</p>
+      <ul class="lista-simples rec-lista">${recuperaveis.map((x, n) => `<li><label class="check"><input type="checkbox" data-rec="${n}" checked> ${desc(x)}</label></li>`).join('')}</ul>`,
+      rodape: '<span class="espaco"></span><button class="btn" data-acao="fechar">Agora não</button><button class="btn prim" data-acao="confirmar-recuperacao">Recuperar marcados</button>' });
+  }
+  async function conferirCopias(silencioso = false) {
+    const copias = Store.copiasAntigas(); if (!copias.length) { if (!silencioso) alert('Não há cópias antigas guardadas neste aparelho.'); return; }
+    const abertas = []; let fechadas = [];
+    for (const c of copias) { try { abertas.push(await Store.abrirCopia(c.copia, Store.senha)); } catch { fechadas.push(c); } }
+    if (fechadas.length && !silencioso) {
+      const ant = prompt(`${fechadas.length === 1 ? 'Uma cópia guardada neste aparelho foi salva' : fechadas.length + ' cópias guardadas neste aparelho foram salvas'} com uma senha anterior do portal.\n\nDigite a senha anterior para conferir (ex.: a senha provisória):`);
+      if (ant) for (const c of fechadas) { try { abertas.push(await Store.abrirCopia(c.copia, ant)); } catch {} }
+      if (ant && abertas.length < copias.length) alert('Algumas cópias não abriram com essa senha. Se quiser, tente de novo com outra senha anterior.');
+    }
+    const itens = abertas.flatMap(faltandoEm);
+    if (silencioso) { if (itens.length) mostrarRecuperacao(itens, 'uma cópia guardada neste aparelho'); return; }
+    localStorage.setItem('ipjc.copias.conferidas', String(copias.length));
+    mostrarRecuperacao(itens, copias.length > 1 ? 'as cópias guardadas neste aparelho' : 'a cópia guardada neste aparelho');
+  }
+
   const A = {
+    'recuperar-copias': () => conferirCopias(false),
+    'confirmar-recuperacao': () => {
+      const marcados = $$('[data-rec]').filter((c) => c.checked).map((c) => recuperaveis[+c.dataset.rec]);
+      if (!marcados.length) { UI.fechar(); return; }
+      for (const x of marcados) { db[x.col] = db[x.col] || []; if (!db[x.col].some((i) => i.id === x.it.id)) db[x.col].push(x.it); }
+      localStorage.setItem('ipjc.copias.conferidas', String(Store.copiasAntigas().length));
+      UI.fechar(); salvar(`Recupera ${marcados.length} ${marcados.length > 1 ? 'itens' : 'item'} deste aparelho`); render();
+      alert(`${marcados.length} ${marcados.length > 1 ? 'itens recuperados' : 'item recuperado'}. Já estão sendo enviados ao GitHub.`);
+    },
     fechar: () => UI.fechar(),
     sair: () => { if (salvar.pendente() && !confirm('Há alterações ainda sendo salvas. Sair mesmo assim?')) return; Store.sair(); },
     menu: () => document.body.classList.toggle('menu-aberto'),
@@ -1603,13 +1649,14 @@
     $('#ver-senha').addEventListener('change', (e) => { $('#senha').type = e.target.checked ? 'text' : 'password'; });
     $('#limpar-aparelho')?.addEventListener('click', () => {
       if (!confirm('Isto apaga deste aparelho as configurações e a cópia local (o token precisará ser colado de novo). Os dados no GitHub não são alterados.\n\nDepois, entre com a senha que está valendo no GitHub.\n\nLimpar agora?')) return;
-      for (const k of ['ipjc.cfg', 'ipjc.copia']) { const v = localStorage.getItem(k); if (v) localStorage.setItem(k + '.anterior', v); localStorage.removeItem(k); }
+      for (const k of ['ipjc.cfg', 'ipjc.copia']) { const v = localStorage.getItem(k); if (v) { if (k === 'ipjc.copia') guardarCopiaAntiga(v); else localStorage.setItem(k + '.anterior', v); } localStorage.removeItem(k); }
       telaLogin(''); alert('Pronto. Agora entre com a senha que está valendo no GitHub.');
     });
     $('#form-login').addEventListener('submit', async (e) => {
       e.preventDefault();
       const b = e.target.querySelector('button'); b.disabled = true; b.textContent = 'Abrindo…';
-      try { db = await Store.entrar($('#senha').value); leitor = Store.leitor; if (!leitor) migrarDemandas(); if (Store.cfgMigrar) await Store.salvarConfig(); if (leitor) estado.filtros.dem = { status: 'abertas', min: '', busca: '' }; montar(); if (db.precisaTrocarSenha) { location.hash = '#config'; setTimeout(() => alert('Bem-vinda! Primeiro passo: configure o GitHub e troque a senha provisória (em Configurações).'), 100); } }
+      try { db = await Store.entrar($('#senha').value); leitor = Store.leitor; if (!leitor) migrarDemandas(); if (Store.cfgMigrar) await Store.salvarConfig(); const antiga = Store.copiaAntiga; if (leitor) estado.filtros.dem = { status: 'abertas', min: '', busca: '' }; montar(); if (!leitor && antiga) { localStorage.setItem('ipjc.copias.conferidas', String(Store.copiasAntigas().length)); const it = faltandoEm(antiga); if (it.length) setTimeout(() => mostrarRecuperacao(it, 'a cópia guardada neste aparelho com a senha anterior'), 300); }
+        if (db.precisaTrocarSenha) { location.hash = '#config'; setTimeout(() => alert('Bem-vinda! Primeiro passo: configure o GitHub e troque a senha provisória (em Configurações).'), 100); } }
       catch (err) { telaLogin(err.message); }
     });
   }

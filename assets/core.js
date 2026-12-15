@@ -68,7 +68,16 @@
   const deB64 = (s) => decodeURIComponent(escape(atob(s.replace(/\n/g, ''))));
 
   // ---------- Armazenamento ----------
-  const LS_CFG = 'ipjc.cfg', LS_COPIA = 'ipjc.copia';
+  const LS_CFG = 'ipjc.cfg', LS_COPIA = 'ipjc.copia', LS_ANTIGAS = 'ipjc.copias.antigas';
+  // Guarda cópias locais que deixaram de valer (ex.: senha trocada), para poder recuperar algo que não chegou ao GitHub.
+  function guardarCopiaAntiga(copia) {
+    if (!copia) return;
+    localStorage.setItem(LS_COPIA + '.anterior', copia);
+    let l = []; try { l = JSON.parse(localStorage.getItem(LS_ANTIGAS) || '[]'); } catch {}
+    if (!l.some((x) => x.copia === copia)) l.push({ quando: new Date().toISOString(), copia });
+    try { localStorage.setItem(LS_ANTIGAS, JSON.stringify(l.slice(-6))); } catch { localStorage.setItem(LS_ANTIGAS, JSON.stringify(l.slice(-2))); }
+  }
+  window.guardarCopiaAntiga = guardarCopiaAntiga;
   const Store = {
     senha: null, cfg: null, sha: null, db: null, pendente: false,
 
@@ -111,7 +120,7 @@
       const copia = localStorage.getItem(LS_COPIA);
       if (copia) { try { const c = JSON.parse(copia); dbLocal = await decifrar(c.pacote, senha); this.pendente = !!c.pendente; } catch {} }
 
-      this.senhaDivergente = false; this.leitor = null; this.cfgMigrar = false;
+      this.senhaDivergente = false; this.leitor = null; this.cfgMigrar = false; this.copiaAntiga = null;
       if (!dbRemoto && !dbLocal) {
         // Não é a senha principal: pode ser uma senha de visualização.
         const v = await this.abrirVisao(senha);
@@ -124,14 +133,15 @@
         const ant = prompt('A senha do portal foi trocada. Este aparelho guardou o token do GitHub com a senha anterior.\n\nDigite a senha ANTERIOR para manter o token (ou deixe em branco e cole o token de novo em Configurações):');
         let manteve = false;
         if (ant) { try { this.cfg = await decifrar(JSON.parse(cfgSalva), ant); manteve = true; this.cfgMigrar = true; } catch { alert('A senha anterior não confere. Cole o token de novo em Configurações.'); } }
+        if (ant && copia) { try { this.copiaAntiga = await decifrar(JSON.parse(copia).pacote, ant); } catch {} }
         if (!manteve) { localStorage.setItem(LS_CFG + '.anterior', cfgSalva); this.cfg = { ...repoPadrao(), branch: 'main', token: '' }; }
-        if (copia) localStorage.setItem(LS_COPIA + '.anterior', copia);
+        guardarCopiaAntiga(copia);
         localStorage.removeItem(LS_COPIA);
         dbLocal = null; this.pendente = false;
       }
       if (remoto && !dbRemoto) {
         // A cópia deste aparelho abre, mas a do GitHub não: a senha foi trocada em outro lugar. Nunca reenviar dados com a senha antiga.
-        if (copia && this.pendente) localStorage.setItem(LS_COPIA + '.anterior', copia);
+        if (copia && this.pendente) guardarCopiaAntiga(copia);
         throw new Error('Esta é a senha antiga. A senha do portal foi trocada: entre com a senha nova.');
       } else if (dbLocal && this.pendente && (!dbRemoto || (dbLocal.updatedAt || '') > (dbRemoto.updatedAt || ''))) this.db = dbLocal;
       else { this.db = dbRemoto || dbLocal; this.pendente = false; }
@@ -160,6 +170,15 @@
       await gh(this.cfg, 'PUT', { message: 'Atualiza a visualização', content: paraB64(JSON.stringify(pac)), branch: this.cfg.branch || 'main', ...(atual ? { sha: atual.sha } : {}) }, CAMINHO_VISAO);
       return true;
     },
+
+    // Cópias antigas deste aparelho (inclui a do formato anterior), para recuperar o que não chegou ao GitHub.
+    copiasAntigas() {
+      let l = []; try { l = JSON.parse(localStorage.getItem(LS_ANTIGAS) || '[]'); } catch {}
+      const ant = localStorage.getItem(LS_COPIA + '.anterior');
+      if (ant && !l.some((x) => x.copia === ant)) l.unshift({ quando: '', copia: ant });
+      return l;
+    },
+    async abrirCopia(copia, senha) { return decifrar(JSON.parse(copia).pacote, senha); },
 
     async salvarConfig() { localStorage.setItem(LS_CFG, JSON.stringify(await cifrar(this.cfg, this.senha))); },
 
