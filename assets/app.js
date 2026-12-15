@@ -9,7 +9,7 @@
   const STATUS_POST = ['Ideia', 'Em produção', 'Pronto', 'Agendado', 'Publicado', 'Cancelado'];
   const STATUS_DEM = ['Nova', 'Aguardando informações', 'Em produção', 'Concluída', 'Cancelada'];
   const ABERTAS = ['Nova', 'Aguardando informações', 'Em produção'];
-  const VERSAO = '14/12/2026 · acessos de visualização';
+  const VERSAO = '15/12/2026 · data de entrega das demandas';
 
   const TIPOS = {
     evento: { nome: 'Divulgação de evento / programação', prod: ['Arte de divulgação (feed)', 'Versão para stories', 'Lembrete na véspera ou no dia', 'Combinar cobertura do evento'] },
@@ -411,7 +411,7 @@
       const d = db.demandas.find((x) => x.id === p.demandaId);
       if (d && ABERTAS.includes(d.status)) {
         const ps = db.posts.filter((x) => x.demandaId === d.id && x.status !== 'Cancelado');
-        if (ps.length && ps.every((x) => x.status === 'Publicado')) { d.status = 'Concluída'; d.concluidaEm = new Date().toISOString(); UI.toast('Demanda marcada como concluída.'); }
+        if (ps.length && ps.every((x) => x.status === 'Publicado')) { const ult = ps.map((x) => x.data).filter(Boolean).sort().pop(); d.status = 'Concluída'; d.concluidaEm = ult && ult <= U.hoje() ? ult + 'T12:00:00' : new Date().toISOString(); UI.toast('Demanda marcada como concluída.'); }
         else if (d.status === 'Nova') d.status = 'Em produção';
       }
     }
@@ -527,6 +527,12 @@
     salvar(`Demanda: ${d.titulo}`);
     location.hash = '#demandas/' + d.id;
   }
+  function perguntarEntrega(id) {
+    const d = db.demandas.find((x) => x.id === id), atual = d.status === 'Concluída' && d.concluidaEm ? d.concluidaEm.slice(0, 10) : U.hoje();
+    UI.modal({ titulo: d.status === 'Concluída' ? 'Alterar data de entrega' : (ehFisico(d.tipo) || vaiRedes(d) === 'Não' ? 'Marcar como entregue' : 'Marcar como concluída'),
+      corpo: `<p><b>${esc(d.titulo)}</b></p><div class="campo"><label for="data-entrega">Entregue em</label><input type="date" id="data-entrega" value="${atual}" max="${U.hoje()}"><small>Se fez em outro dia e só marcou agora, escolha o dia real.</small></div>`,
+      rodape: `<span class="espaco"></span><button class="btn prim" data-acao="confirmar-entrega" data-id="${d.id}">Confirmar</button>` });
+  }
   function detalheDemanda(d) {
     const t = TIPOS[d.tipo] || TIPOS.arte, falta = pendenciasInfo(d);
     const campos = camposDoTipo(d.tipo, d).filter((f) => f.k !== 'titulo' && f.k !== 'ministerioOutro');
@@ -539,7 +545,7 @@
         <button class="btn" data-acao="cobrar-info" data-id="${d.id}">${falta.length ? 'Pedir o que falta (WhatsApp)' : 'Copiar resumo'}</button>
         <button class="btn" data-acao="editar-demanda" data-id="${d.id}">Editar</button>
         ${fisico || vaiRedes(d) === 'Não' ? `<button class="btn" data-acao="post-de-demanda" data-id="${d.id}">+ Post de divulgação</button>` : `<button class="btn${ABERTAS.includes(d.status) ? '' : ' prim'}" data-acao="post-de-demanda" data-id="${d.id}">+ Post para esta demanda</button>`}
-        ${ABERTAS.includes(d.status) ? `<button class="btn prim" data-acao="concluir-demanda" data-id="${d.id}">${fisico || vaiRedes(d) === 'Não' ? 'Marcar como entregue' : 'Marcar como concluída'}</button>` : `<button class="btn" data-acao="reabrir-demanda" data-id="${d.id}">Reabrir</button>`}</div>
+        ${ABERTAS.includes(d.status) ? `<button class="btn prim" data-acao="concluir-demanda" data-id="${d.id}">${fisico || vaiRedes(d) === 'Não' ? 'Marcar como entregue' : 'Marcar como concluída'}</button>` : `<button class="btn" data-acao="data-entrega" data-id="${d.id}">Entregue em ${U.fmt(d.concluidaEm, { ano: true })}: alterar</button><button class="btn" data-acao="reabrir-demanda" data-id="${d.id}">Reabrir</button>`}</div>
       <div class="grade-2 larga-esq">
         <section class="cartao">
           <div class="cd-topo">${UI.chip(d.status, UI.statusClasse(d.status))}<span class="tipo">${esc(t.nome)}</span>${foraDoPrazo(d) ? UI.chip(`pedida com menos de ${db.config.prazoMinimoDias} dias`, 'alerta') : ''}</div>
@@ -1385,7 +1391,16 @@
     },
     'briefing-whats': () => UI.modal({ titulo: 'Formulário para WhatsApp', largura: 'larga', corpo: `<div class="barra"><select id="tipo-whats">${Object.entries(TIPOS).map(([k, t]) => `<option value="${k}">${esc(t.nome)}</option>`).join('')}</select></div><pre class="whats" id="prev-whats">${esc(textoWhats('evento'))}</pre>`, rodape: '<span class="espaco"></span><button class="btn prim" data-acao="copiar-whats">Copiar</button>' }),
     'copiar-whats': () => U.copiar($('#prev-whats').textContent),
-    'concluir-demanda': (el) => { const d = db.demandas.find((x) => x.id === el.dataset.id); d.status = 'Concluída'; d.concluidaEm = new Date().toISOString(); salvar(`Demanda concluída: ${d.titulo}`); UI.toast('Demanda concluída.'); render(); },
+    'concluir-demanda': (el) => perguntarEntrega(el.dataset.id),
+    'data-entrega': (el) => perguntarEntrega(el.dataset.id),
+    'confirmar-entrega': (el) => {
+      const d = db.demandas.find((x) => x.id === el.dataset.id), data = $('#data-entrega').value;
+      if (!data) return UI.toast('Escolha a data.');
+      if (data > U.hoje()) return UI.toast('A data de entrega não pode ser no futuro.');
+      const nova = d.status !== 'Concluída';
+      d.status = 'Concluída'; d.concluidaEm = data === U.hoje() ? new Date().toISOString() : data + 'T12:00:00';
+      salvar(`${nova ? 'Demanda concluída' : 'Data de entrega'}: ${d.titulo}`); UI.fechar(); UI.toast(nova ? `Demanda concluída em ${U.fmt(data)}.` : `Data de entrega alterada para ${U.fmt(data)}.`); render();
+    },
     'reabrir-demanda': (el) => { const d = db.demandas.find((x) => x.id === el.dataset.id); d.status = 'Em produção'; delete d.concluidaEm; salvar(`Demanda reaberta: ${d.titulo}`); UI.toast('Demanda reaberta.'); render(); },
     'cobrar-info':(el) => U.copiar(textoWhats(db.demandas.find((x) => x.id === el.dataset.id).tipo, db.demandas.find((x) => x.id === el.dataset.id))),
     'ano-datas': (el) => { estado.filtros.datas.ano = +el.dataset.ano; render(); },
