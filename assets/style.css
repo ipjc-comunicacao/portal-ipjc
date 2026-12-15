@@ -365,3 +365,55 @@ body.com-modal { overflow: hidden; }
 .modo-leitor .dia { cursor: default; }
 .acessos-lista { list-style: none; padding: 0; margin: 0 0 1rem; display: grid; gap: .4rem; }
 .acessos-lista li { display: flex; align-items: center; gap: .6rem; }
+
+/* ===== Datas comemorativas (lista por mês) ===== */
+.datas-barra { align-items: center; row-gap: .6rem; }
+.nav-ano { display: flex; align-items: center; gap: .3rem; }
+.nav-ano h2 { margin: 0 .5rem; font-size: 1.35rem; color: var(--noite); }
+.cat-filtro { display: flex; flex-wrap: wrap; gap: .35rem; }
+.cat-chip { font: inherit; font-size: .84em; display: inline-flex; align-items: center; gap: .1rem; background: #fff; border: 1px solid var(--linha); color: var(--grafite); border-radius: 99px; padding: .28rem .75rem; cursor: pointer; }
+.cat-chip:hover { border-color: var(--azul-claro); }
+.cat-chip.ativo { background: var(--profundo); border-color: var(--profundo); color: #fff; }
+.cat-chip .pont { margin-right: .35rem; }
+.meses-salto { display: grid; grid-template-columns: repeat(12, 1fr); gap: .3rem; margin: 0 0 1rem; position: sticky; top: 62px; z-index: 4; background: var(--fundo); padding: .4rem 0; }
+.meses-salto button { font: inherit; font-size: .85em; text-transform: capitalize; border: 1px solid var(--linha); background: #fff; color: var(--profundo); border-radius: 8px; padding: .35rem 0; cursor: pointer; display: flex; flex-direction: column; align-items: center; line-height: 1.15; }
+.meses-salto button small { font-size: .72em; color: var(--texto-2); min-height: 1em; }
+.meses-salto button:hover:not(:disabled) { border-color: var(--azul-claro); }
+.meses-salto button:disabled { opacity: .4; cursor: default; }
+.meses-salto button.atual { border-color: var(--petroleo); box-shadow: inset 0 -3px 0 var(--petroleo); }
+
+.mes-datas { padding: 1.1rem 1.4rem; }
+.mes-datas.atual { border-color: var(--azul-claro); }
+.md-cab { display: flex; align-items: baseline; gap: .8rem; border-bottom: 1px solid var(--linha); padding-bottom: .6rem; margin-bottom: .4rem; }
+.md-cab h3 { margin: 0; font-size: 1.15rem; color: var(--noite); }
+.camp-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: .6rem; margin: .7rem 0 .4rem; }
+.camp-card { border: 1px solid var(--linha); border-left: 4px solid var(--c); border-radius: 8px; padding: .6rem .8rem; background: var(--creme); display: flex; flex-direction: column; gap: .2rem; }
+.camp-card strong { color: var(--noite); font-weight: 600; }
+.camp-card .dl-acoes { margin-top: .3rem; justify-content: flex-start; }
+.dl-lista { list-style: none; margin: 0; padding: 0; }
+.dl { display: grid; grid-template-columns: 4.6rem 1fr auto; gap: 1rem; align-items: start; padding: .75rem 0; border-bottom: 1px solid var(--linha); }
+.dl:last-child { border-bottom: 0; }
+.dl-dia { border-left: 4px solid var(--c); padding-left: .6rem; line-height: 1.15; }
+.dl-dia strong { display: block; font-size: 1.25rem; color: var(--profundo); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.dl-dia small { color: var(--texto-2); font-size: .8em; }
+.dl-nome { font-weight: 600; color: var(--texto); }
+.dl-cat { display: inline-flex; align-items: center; gap: .3rem; font-size: .76rem; color: var(--texto-2); margin-top: .1rem; }
+.dl-cat::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--c); }
+.dl-ideia { margin: .3rem 0 0; font-size: .88em; color: var(--texto-2); max-width: 62ch; }
+.dl-ideia.sua { color: var(--grafite); background: #f6efdc; border-radius: 6px; padding: .3rem .55rem; display: inline-block; }
+.dl-acoes { display: flex; gap: .3rem; flex-wrap: wrap; justify-content: flex-end; }
+.btn.leve { background: transparent; border-color: transparent; color: var(--petroleo); }
+.btn.leve:hover { border-color: var(--linha); background: #fff; }
+.btn.leve.perigo { color: var(--borgonha); }
+.dl.passou .dl-nome, .dl.passou .dl-dia strong { color: var(--texto-2); }
+.dl.passou { opacity: .75; }
+.dl.oculta, .camp-card.oculta { opacity: .5; }
+.atencao-cartao { margin-top: 1rem; }
+@media (max-width: 860px) {
+  .meses-salto { grid-template-columns: repeat(6, 1fr); position: static; }
+  .dl { grid-template-columns: 3.8rem 1fr; gap: .7rem; }
+  .dl-acoes { grid-column: 2; justify-content: flex-start; }
+  .mes-datas { padding: .9rem 1rem; }
+  .nav-ano h2 { font-size: 1.15rem; }
+}
+.datas-barra + .cat-filtro { margin: -.2rem 0 .6rem; }

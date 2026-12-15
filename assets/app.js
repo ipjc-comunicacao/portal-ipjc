@@ -9,7 +9,7 @@
   const STATUS_POST = ['Ideia', 'Em produção', 'Pronto', 'Agendado', 'Publicado', 'Cancelado'];
   const STATUS_DEM = ['Nova', 'Aguardando informações', 'Em produção', 'Concluída', 'Cancelada'];
   const ABERTAS = ['Nova', 'Aguardando informações', 'Em produção'];
-  const VERSAO = '15/12/2026 · data de entrega das demandas';
+  const VERSAO = '15/12/2026 · visualização ampliada e novas datas';
 
   const TIPOS = {
     evento: { nome: 'Divulgação de evento / programação', prod: ['Arte de divulgação (feed)', 'Versão para stories', 'Lembrete na véspera ou no dia', 'Combinar cobertura do evento'] },
@@ -169,7 +169,8 @@
     return {
       version: 1, visao: true, nomes: (db.config.acessos?.usuarios || []).map((u) => u.nome),
       config: pega(db.config, ['redes', 'linhas', 'formatos', 'ministerios', 'prazoMinimoDias']),
-      eventos: db.eventos, temas: db.temas, datasCustom: db.datasCustom, datasOcultas: db.datasOcultas,
+      eventos: db.eventos, temas: db.temas, datasCustom: db.datasCustom, datasOcultas: db.datasOcultas, datasNotas: db.datasNotas || {},
+      eventosComDemanda: [...new Set(db.demandas.filter((d) => d.eventoId && d.status !== 'Cancelada').map((d) => d.eventoId))],
       posts: db.posts.filter((p) => p.status !== 'Cancelado').map((p) => pega(p, ['id', 'titulo', 'data', 'hora', 'redes', 'formato', 'status', 'linha', 'legenda', 'link', 'demandaId', 'eventoId', 'dataComemorativa'])),
       demandas: db.demandas.filter((d) => ABERTAS.includes(d.status)).map((d) => pega(d, ['id', 'titulo', 'tipo', 'ministerio', 'ministerioOutro', 'solicitante', 'status', 'prazoPublicacao', 'solicitadoEm', 'criadoEm', 'objetivo', 'publico', 'vaiParaRedes', 'redes', 'formatos', 'textoBase', 'versiculo', 'tamanho', 'quantidade', 'material', 'localUso', 'eventoId', 'check'])),
     };
@@ -207,14 +208,17 @@
           <ul class="checklist auto">${prod.map((x) => `<li class="${d.check?.[x] ? 'feito' : ''}">${esc(x)}</li>`).join('')}</ul></section>
         ${posts.length ? `<section class="cartao"><h3>Posts desta demanda</h3><ul class="lista-simples">${posts.map((p) => `<li><button class="link" data-acao="editar-post" data-id="${p.id}">${esc(p.titulo)}</button> <small class="mudo">${U.fmt(p.data)} · ${esc(p.status)}</small></li>`).join('')}</ul></section>` : ''}</div></div>`;
   }
-  const ACOES_LEITOR = ['mes', 'vista-cal', 'editar-post', 'sair', 'menu', 'fechar'];
+  const ACOES_LEITOR = ['mes', 'vista-cal', 'editar-post', 'sair', 'menu', 'fechar', 'copiar', 'ano-datas', 'cat-datas', 'ir-mes-datas'];
+  const ROTAS_LEITOR = ['painel', 'calendario', 'programacao', 'demandas', 'publicacoes', 'datas'];
+  const podeVer = (r) => !leitor || ROTAS_LEITOR.includes(r);
+  const temDemanda = (evId) => (leitor ? (db.eventosComDemanda || []).includes(evId) : db.demandas.some((d) => d.eventoId === evId && d.status !== 'Cancelada'));
 
   function montar() {
     document.body.innerHTML = `
       <div class="app">
         <aside class="lateral">
           <a class="marca" href="#painel"><img src="assets/logo-branco.svg" alt="Igreja Presbiteriana em Jardim Camburi"><span>Portal de Comunicação</span></a>
-          <nav>${Object.entries(ROTAS).filter(([k]) => !leitor || ['calendario', 'demandas'].includes(k)).map(([k, r]) => `<a href="#${k}" data-rota="${k}"><span class="ic" aria-hidden="true">${r.ic}</span>${r.nome}</a>`).join('')}</nav>
+          <nav>${Object.entries(ROTAS).filter(([k]) => podeVer(k)).map(([k, r]) => `<a href="#${k}" data-rota="${k}"><span class="ic" aria-hidden="true">${r.ic}</span>${r.nome}</a>`).join('')}</nav>
           <div class="lateral-pe">${leitor ? `<p class="quem">Visualização: ${esc(leitor)}</p>` : ''}<button class="link" data-acao="sair">${leitor ? 'Sair' : 'Bloquear portal'}</button></div>
         </aside>
         <div class="principal">
@@ -223,9 +227,10 @@
           <main id="conteudo"></main>
         </div>
         ${leitor ? `<nav class="abas leitor" aria-label="Navegação rápida">
+          <a href="#painel" data-rota="painel"><span aria-hidden="true">◧</span>Painel</a>
           <a href="#calendario" data-rota="calendario"><span aria-hidden="true">▦</span>Calendário</a>
           <a href="#demandas" data-rota="demandas"><span aria-hidden="true">✎</span>Demandas</a>
-          <button data-acao="sair"><span aria-hidden="true">⏻</span>Sair</button>
+          <button data-acao="menu"><span aria-hidden="true">☰</span>Mais</button>
         </nav>` : `<nav class="abas" aria-label="Navegação rápida">
           <a href="#painel" data-rota="painel"><span aria-hidden="true">◧</span>Painel</a>
           <a href="#calendario" data-rota="calendario"><span aria-hidden="true">▦</span>Calendário</a>
@@ -248,8 +253,8 @@
 
   function render() {
     const [rota, arg] = (location.hash.slice(1) || 'painel').split('/');
-    const r = leitor ? (['calendario', 'demandas'].includes(rota) ? ROTAS[rota] : ROTAS.calendario) : ROTAS[rota] || ROTAS.painel;
-    $$('.lateral nav a, .abas a').forEach((a) => a.classList.toggle('ativo', a.dataset.rota === (leitor && !['calendario', 'demandas'].includes(rota) ? 'calendario' : rota)));
+    const rotaOk = ROTAS[rota] && podeVer(rota) ? rota : 'painel', r = ROTAS[rotaOk];
+    $$('.lateral nav a, .abas a').forEach((a) => a.classList.toggle('ativo', a.dataset.rota === rotaOk));
     $('#titulo').textContent = r.nome;
     document.body.classList.remove('menu-aberto');
     $('#conteudo').innerHTML = r.f(arg);
@@ -262,16 +267,22 @@
     const abertas = db.demandas.filter((d) => ABERTAS.includes(d.status));
     const atrasadas = abertas.filter((d) => d.prazoPublicacao && d.prazoPublicacao < hoje);
     const semana = db.posts.filter((p) => p.data >= hoje && p.data <= em7 && p.status !== 'Cancelado').sort((a, b) => (a.data + (a.hora || '')).localeCompare(b.data + (b.hora || '')));
-    const semDivulgacao = db.eventos.filter((e) => e.divulgar && e.data >= hoje && e.data <= em45 && !postsDoEvento(e.id).length && !db.demandas.some((d) => d.eventoId === e.id && d.status !== 'Cancelada'));
+    const semDivulgacao = db.eventos.filter((e) => e.divulgar && e.data >= hoje && e.data <= em45 && !postsDoEvento(e.id).length && !temDemanda(e.id)).sort((a, b) => a.data.localeCompare(b.data));
     const ano = +hoje.slice(0, 4);
     const proxDatas = [...datasAno(ano), ...datasAno(ano + 1)].filter((d) => !d.mensal && d.inicio >= hoje && d.inicio <= em30);
     const campMes = datasAno(ano).filter((d) => d.mensal && d.inicio.slice(0, 7) === hoje.slice(0, 7));
     const mesPassado = U.mesAnterior(hoje.slice(0, 7));
-    const semMetricas = !db.metricas.some((m) => m.mes === mesPassado);
+    const semMetricas = !leitor && !db.metricas.some((m) => m.mes === mesPassado);
     const atrasoPub = db.posts.filter((p) => p.data < hoje && ['Ideia', 'Em produção', 'Pronto', 'Agendado'].includes(p.status));
     const alertasAgenda = db.eventos.filter((e) => e.alerta);
     const temas = db.temas.filter((t) => t.mes === +hoje.slice(5, 7) && t.ano === ano);
 
+    const atencao = leitor ? '' : `          ${semMetricas ? `<li><a href="#metricas/${mesPassado}">Registrar as métricas de ${U.nomeMes(mesPassado)}</a></li>` : ''}
+          ${atrasoPub.map((p) => `<li><button class="link" data-acao="editar-post" data-id="${p.id}">Post de ${U.fmt(p.data)} ainda está como "${esc(p.status)}": ${esc(p.titulo)}</button></li>`).join('')}
+          ${atrasadas.map((d) => `<li><a href="#demandas/${d.id}">Demanda vencida: ${esc(d.titulo)} (prazo ${U.fmt(d.prazoPublicacao)})</a></li>`).join('')}
+          ${abertas.filter((d) => pendenciasInfo(d).length).map((d) => `<li><a href="#demandas/${d.id}">Faltam informações em "${esc(d.titulo)}": ${pendenciasInfo(d).map((f) => esc(f.l.split(':')[0].toLowerCase())).join(', ')}</a></li>`).join('')}
+          ${alertasAgenda.length ? `<li><a href="#programacao">${alertasAgenda.length} itens da agenda com data a conferir</a></li>` : ''}
+        `;
     const kpi = (n, l, href, cls = '') => `<a class="kpi ${cls}" href="${href}"><strong>${n}</strong><span>${l}</span></a>`;
     return `
       ${temas.map((t) => `<div class="faixa-tema">${esc(t.tema)}</div>`).join('')}
@@ -281,23 +292,15 @@
         ${kpi(semana.length, 'posts nos próximos 7 dias', '#calendario')}
         ${kpi(semDivulgacao.length, 'eventos sem divulgação (45 dias)', '#programacao', semDivulgacao.length ? 'atencao' : '')}
       </div>
+      <section class="cartao"><h3>Próximos 7 dias</h3>${semana.length ? `<ul class="lista">${semana.map(itemPost).join('')}</ul>` : '<p class="mudo">Nenhum post planejado para esta semana.</p>'}</section>
       <div class="grade-2">
-        <section class="cartao"><h3>Próximos 7 dias</h3>${semana.length ? `<ul class="lista">${semana.map(itemPost).join('')}</ul>` : '<p class="mudo">Nenhum post planejado para esta semana.</p>'}</section>
-        <section class="cartao"><h3>Precisa da sua atenção</h3><ul class="lista pend">
-          ${semMetricas ? `<li><a href="#metricas/${mesPassado}">Registrar as métricas de ${U.nomeMes(mesPassado)}</a></li>` : ''}
-          ${atrasoPub.map((p) => `<li><button class="link" data-acao="editar-post" data-id="${p.id}">Post de ${U.fmt(p.data)} ainda está como "${esc(p.status)}": ${esc(p.titulo)}</button></li>`).join('')}
-          ${atrasadas.map((d) => `<li><a href="#demandas/${d.id}">Demanda vencida: ${esc(d.titulo)} (prazo ${U.fmt(d.prazoPublicacao)})</a></li>`).join('')}
-          ${abertas.filter((d) => pendenciasInfo(d).length).map((d) => `<li><a href="#demandas/${d.id}">Faltam informações em "${esc(d.titulo)}": ${pendenciasInfo(d).map((f) => esc(f.l.split(':')[0].toLowerCase())).join(', ')}</a></li>`).join('')}
-          ${alertasAgenda.length ? `<li><a href="#programacao">${alertasAgenda.length} itens da agenda com data a conferir</a></li>` : ''}
-        </ul></section>
-      </div>
-      <div class="grade-2">
-        <section class="cartao"><h3>Eventos para divulgar</h3>${semDivulgacao.length ? `<ul class="lista">${semDivulgacao.slice(0, 10).map((e) => `<li class="item"><span class="data">${U.fmt(e.data)} <small>${U.diaSemana(e.data)}</small></span><span class="txt">${esc(e.titulo)}<small>${esc(e.ministerio)}</small></span><button class="btn peq" data-acao="post-de-evento" data-id="${e.id}">Planejar post</button></li>`).join('')}</ul>${semDivulgacao.length > 10 ? `<p><a href="#programacao">Ver todos (${semDivulgacao.length})</a></p>` : ''}` : '<p class="mudo">Todos os eventos dos próximos 45 dias já têm post ou demanda.</p>'}</section>
+        <section class="cartao"><h3>Eventos para divulgar</h3>${semDivulgacao.length ? `<ul class="lista">${semDivulgacao.slice(0, 10).map((e) => `<li class="item"><span class="data">${U.fmt(e.data)} <small>${U.diaSemana(e.data)}</small></span><span class="txt">${esc(e.titulo)}<small>${esc(e.ministerio)}</small></span>${leitor ? '' : `<button class="btn peq" data-acao="post-de-evento" data-id="${e.id}">Planejar post</button>`}</li>`).join('')}</ul>${semDivulgacao.length > 10 ? `<p><a href="#programacao">Ver todos (${semDivulgacao.length})</a></p>` : ''}` : '<p class="mudo">Todos os eventos dos próximos 45 dias já têm post ou demanda.</p>'}</section>
         <section class="cartao"><h3>Datas dos próximos 30 dias</h3>
           ${campMes.length ? `<div class="campanhas">${campMes.map((c) => `<span class="camp" style="--c:${c.cor || '#C49A3C'}">${esc(c.nome)}</span>`).join('')}</div>` : ''}
-          ${proxDatas.length ? `<ul class="lista">${proxDatas.map((d) => `<li class="item"><span class="data">${U.fmt(d.inicio)} <small>${U.diaSemana(d.inicio)}</small></span><span class="txt">${esc(d.nome)}<small>${DATAS.CATEGORIAS[d.cat]?.nome || ''}</small></span><button class="btn peq" data-acao="post-de-data" data-id="${d.id}" data-data="${d.inicio}">Planejar post</button></li>`).join('')}</ul>` : '<p class="mudo">Nenhuma data nos próximos 30 dias.</p>'}
+          ${proxDatas.length ? `<ul class="lista">${proxDatas.map((d) => `<li class="item"><span class="data">${U.fmt(d.inicio)} <small>${U.diaSemana(d.inicio)}</small></span><span class="txt">${esc(d.nome)}<small>${DATAS.CATEGORIAS[d.cat]?.nome || ''}</small></span>${leitor ? '' : `<button class="btn peq" data-acao="post-de-data" data-id="${d.id}" data-data="${d.inicio}">Planejar post</button>`}</li>`).join('')}</ul>` : '<p class="mudo">Nenhuma data nos próximos 30 dias.</p>'}
         </section>
-      </div>`;
+      </div>
+      ${!/<li/.test(atencao) ? '' : `<section class="cartao atencao-cartao"><h3>Lembretes</h3><ul class="lista pend">${atencao}</ul></section>`}`;
   }
   function itemPost(p) {
     return `<li class="item"><span class="data">${U.fmt(p.data)} <small>${U.diaSemana(p.data)}${p.hora ? ' ' + esc(p.hora) : ''}</small></span>
@@ -436,17 +439,17 @@
         <input type="search" data-f="busca" placeholder="Buscar…" value="${esc(f.busca)}">
         <label class="tog"><input type="checkbox" data-f="rotina"${f.rotina ? ' checked' : ''}> Mostrar rotina semanal</label>
         <label class="tog"><input type="checkbox" data-f="soAlerta"${f.soAlerta ? ' checked' : ''}> Só datas a conferir</label>
-        <span class="espaco"></span><button class="btn" data-acao="importar-agenda">Importar agenda</button><button class="btn prim" data-acao="novo-evento">+ Programação</button>
+        <span class="espaco"></span>${leitor ? '' : '<button class="btn" data-acao="importar-agenda">Importar agenda</button><button class="btn prim" data-acao="novo-evento">+ Programação</button>'}
       </div>
       ${Object.keys(porMes).length ? Object.entries(porMes).map(([mes, evs]) => `
         <section class="cartao"><h3>${U.nomeMesCap(mes)}${db.temas.find((t) => `${t.ano}-${String(t.mes).padStart(2, '0')}` === mes) ? ` <small class="tema-mini">${esc(db.temas.find((t) => `${t.ano}-${String(t.mes).padStart(2, '0')}` === mes).tema)}</small>` : ''}</h3>
-        <table class="tabela"><thead><tr><th>Data</th><th>Hora</th><th>Programação</th><th>Ministério</th><th>Divulgação</th><th></th></tr></thead><tbody>
-        ${evs.map((e) => { const ps = postsDoEvento(e.id), dm = db.demandas.find((d) => d.eventoId === e.id && d.status !== 'Cancelada'); return `<tr class="${e.data < hoje ? 'passado' : ''} tipo-${e.tipo}">
+        <table class="tabela"><thead><tr><th>Data</th><th>Hora</th><th>Programação</th><th>Ministério</th><th>Divulgação</th>${leitor ? '' : '<th></th>'}</tr></thead><tbody>
+        ${evs.map((e) => { const ps = postsDoEvento(e.id), dm = db.demandas.find((d) => d.eventoId === e.id && d.status !== 'Cancelada'), dmLeitor = leitor && !dm && temDemanda(e.id); return `<tr class="${e.data < hoje ? 'passado' : ''} tipo-${e.tipo}">
           <td class="nw">${U.fmt(e.data)}${e.fim ? ' a ' + U.fmt(e.fim) : ''} <small>${U.diaSemana(e.data)}</small></td><td>${esc(e.hora)}</td>
           <td>${esc(e.titulo)}${e.alerta ? `<div class="alerta-txt">⚠ ${esc(e.alerta)}</div>` : ''}${e.tipo === 'feriado' ? ' ' + UI.chip('feriado', 'cinza') : ''}${e.tipo === 'particular' ? ' ' + UI.chip('particular', 'cinza') : ''}</td>
           <td>${esc(e.ministerio)}</td>
-          <td>${ps.length ? ps.map((p) => `<button class="link" data-acao="editar-post" data-id="${p.id}">${UI.chip(p.status, UI.statusClasse(p.status))}</button>`).join(' ') : dm ? `<a href="#demandas/${dm.id}">${UI.chip('demanda: ' + dm.status, 'cinza')}</a>` : e.tipo === 'evento' ? `<button class="btn peq" data-acao="post-de-evento" data-id="${e.id}">Planejar post</button>` : ''}</td>
-          <td class="nw"><button class="icone" data-acao="editar-evento" data-id="${e.id}" aria-label="Editar">✎</button></td></tr>`; }).join('')}
+          <td>${ps.length ? ps.map((p) => `<button class="link" data-acao="editar-post" data-id="${p.id}">${UI.chip(p.status, UI.statusClasse(p.status))}</button>`).join(' ') : dm ? `<a href="#demandas/${dm.id}">${UI.chip('demanda: ' + dm.status, 'cinza')}</a>` : dmLeitor ? UI.chip('demanda concluída', 'cinza') : e.tipo === 'evento' && !leitor ? `<button class="btn peq" data-acao="post-de-evento" data-id="${e.id}">Planejar post</button>` : ''}</td>
+          ${leitor ? '' : `<td class="nw"><button class="icone" data-acao="editar-evento" data-id="${e.id}" aria-label="Editar">✎</button></td>`}</tr>`; }).join('')}
         </tbody></table></section>`).join('') : '<p class="mudo">Nenhuma programação com esses filtros.</p>'}`;
   }
   function editarEvento(id, pre = {}) {
@@ -580,7 +583,7 @@
     const f = estado.filtros.pub || (estado.filtros.pub = { status: 'Publicado', mes: '', rede: '', linha: '', busca: '' });
     const meses = [...new Set(db.posts.map((p) => (p.data || '').slice(0, 7)).filter(Boolean))].sort().reverse();
     const lista = db.posts.filter((p) => (!f.status || p.status === f.status) && (!f.mes || (p.data || '').startsWith(f.mes)) && (!f.rede || (p.redes || []).includes(f.rede)) && (!f.linha || p.linha === f.linha)
-      && (!f.busca || `${p.titulo} ${p.legenda} ${p.notas}`.toLowerCase().includes(f.busca.toLowerCase()))).sort((a, b) => (b.data || '').localeCompare(a.data || ''));
+      && (!f.busca || `${p.titulo} ${p.legenda || ''} ${p.notas || ''}`.toLowerCase().includes(f.busca.toLowerCase()))).sort((a, b) => (b.data || '').localeCompare(a.data || ''));
     return `
       <div class="barra filtros" data-filtro="pub">
         <select data-f="status"><option value="">Todos os status</option>${STATUS_POST.map((s) => `<option${f.status === s ? ' selected' : ''}>${s}</option>`).join('')}</select>
@@ -588,7 +591,7 @@
         <select data-f="rede"><option value="">Todas as redes</option>${db.config.redes.map((r) => `<option${f.rede === r ? ' selected' : ''}>${esc(r)}</option>`).join('')}</select>
         <select data-f="linha"><option value="">Todas as linhas</option>${db.config.linhas.map((r) => `<option${f.linha === r ? ' selected' : ''}>${esc(r)}</option>`).join('')}</select>
         <input type="search" data-f="busca" placeholder="Buscar nas legendas…" value="${esc(f.busca)}">
-        <span class="espaco"></span><button class="btn" data-acao="exportar-posts">Exportar CSV</button>
+        <span class="espaco"></span>${leitor ? '' : '<button class="btn" data-acao="exportar-posts">Exportar CSV</button>'}
       </div>
       <p class="mudo">${lista.length} posts. Use a busca para reaproveitar legendas antigas.</p>
       <div class="pubs">${lista.map((p) => `
@@ -596,34 +599,60 @@
           <header><span class="data">${U.fmt(p.data, { ano: true })}</span>${UI.chip(p.status, UI.statusClasse(p.status))}<span class="mudo">${esc((p.redes || []).join(', '))}${p.formato ? ' · ' + esc(p.formato) : ''}${p.linha ? ' · ' + esc(p.linha) : ''}</span></header>
           <h4><button class="link" data-acao="editar-post" data-id="${p.id}">${esc(p.titulo)}</button></h4>
           ${p.legenda ? `<p class="legenda-prev">${esc(p.legenda)}</p>` : '<p class="mudo">Sem legenda registrada.</p>'}
-          <footer>${engaj(p) || p.metricas?.alcance ? `<span>Alcance ${U.num(p.metricas?.alcance)} · Interações ${U.num(engaj(p))}</span>` : ''}${p.link ? `<a href="${esc(p.link)}" target="_blank" rel="noopener">Abrir post ↗</a>` : ''}${p.legenda ? `<button class="link" data-acao="copiar" data-texto="${esc(p.legenda)}">Copiar legenda</button>` : ''}</footer>
+          <footer>${engaj(p) || p.metricas?.alcance ? `<span>Alcance ${U.num(p.metricas?.alcance)} · Interações ${U.num(engaj(p))}</span>` : ''}${linksPub(p)}${p.legenda ? `<button class="link" data-acao="copiar" data-texto="${esc(p.legenda)}">Copiar legenda</button>` : ''}</footer>
         </article>`).join('') || '<p class="mudo">Nada encontrado.</p>'}</div>`;
   }
+
+  const linksPub = (p) => String(p.link || '').split(/[\s,;]+/).filter((u) => /^https?:\/\//.test(u)).map((u, i, l) => `<a href="${esc(u)}" target="_blank" rel="noopener">Abrir post${l.length > 1 ? ' ' + (i + 1) : ''} ↗</a>`).join('');
 
   // ================== DATAS ==================
   function vDatas(arg) {
     const f = estado.filtros.datas || (estado.filtros.datas = { ano: +U.hoje().slice(0, 4) + (U.hoje().slice(5, 7) === '12' ? 1 : 0), cat: '', ocultas: false });
     if (arg && /^\d{4}$/.test(arg)) f.ano = +arg;
-    const todas = DATAS.doAno(f.ano, db.datasCustom, f.ocultas ? [] : db.datasOcultas).filter((d) => !f.cat || d.cat === f.cat);
-    const porMes = Array.from({ length: 12 }, () => []);
-    todas.forEach((d) => porMes[+d.inicio.slice(5, 7) - 1].push(d));
+    const hoje = U.hoje(), notas = db.datasNotas || {}, CAT = DATAS.CATEGORIAS;
+    const todas = DATAS.doAno(f.ano, db.datasCustom, f.ocultas && !leitor ? [] : db.datasOcultas).filter((d) => !f.cat || d.cat === f.cat);
+    const porMes = Array.from({ length: 12 }, () => ({ camp: [], datas: [] }));
+    todas.forEach((d) => porMes[+d.inicio.slice(5, 7) - 1][d.mensal ? 'camp' : 'datas'].push(d));
+    const cor = (d) => d.cor || CAT[d.cat]?.cor || '#999';
+    const planejado = (d) => db.posts.some((p) => p.dataComemorativa === d.id && (p.data || '').startsWith(String(f.ano)));
+    const acoes = (d, k, oculta) => (leitor ? '' : `<div class="dl-acoes">
+      <button class="btn peq" data-acao="post-de-data" data-id="${d.id}" data-data="${d.inicio}">+ Post</button>
+      <button class="btn peq leve" data-acao="nota-data" data-k="${k}">${notas[k] ? 'Editar ideia' : 'Anotar ideia'}</button>
+      ${d.cat === 'igreja' ? `<button class="btn peq leve perigo" data-acao="excluir-data" data-id="${d.id}">Excluir</button>` : `<button class="btn peq leve" data-acao="ocultar-data" data-id="${d.id}">${oculta ? 'Mostrar' : 'Ocultar'}</button>`}</div>`);
+    const textoIdeia = (d, k) => (notas[k] ? `<p class="dl-ideia sua">${esc(notas[k])}</p>` : d.ideia ? `<p class="dl-ideia">${esc(d.ideia)}</p>` : '');
+    const catTag = (d) => `<span class="dl-cat" style="--c:${cor(d)}">${esc(CAT[d.cat]?.nome || '')}</span>`;
+    const linha = (d) => {
+      const k = `${f.ano}:${d.id}`, oculta = db.datasOcultas.includes(d.id), passou = (d.fim || d.inicio) < hoje;
+      const dia = d.fim ? `${d.inicio.slice(8, 10)}–${d.fim.slice(8, 10)}${d.fim.slice(5, 7) !== d.inicio.slice(5, 7) ? '/' + d.fim.slice(5, 7) : ''}` : d.inicio.slice(8, 10);
+      return `<li class="dl ${oculta ? 'oculta' : ''} ${passou ? 'passou' : ''}" style="--c:${cor(d)}">
+        <div class="dl-dia"><strong>${dia}</strong><small>${U.diaSemana(d.inicio)}${d.fim ? ' a ' + U.diaSemana(d.fim) : ''}</small></div>
+        <div class="dl-corpo"><div class="dl-nome">${esc(d.nome)}${planejado(d) ? ' ' + UI.chip('post planejado', 's-publicado') : ''}${oculta ? ' ' + UI.chip('oculta', 'cinza') : ''}</div>${catTag(d)}${textoIdeia(d, k)}</div>
+        ${acoes(d, k, oculta)}</li>`;
+    };
+    const campanha = (d) => {
+      const k = `${f.ano}:${d.id}`, oculta = db.datasOcultas.includes(d.id);
+      return `<div class="camp-card ${oculta ? 'oculta' : ''}" style="--c:${cor(d)}"><strong>${esc(d.nome)}</strong>${planejado(d) ? ' ' + UI.chip('post planejado', 's-publicado') : ''}${textoIdeia(d, k)}${acoes(d, k, oculta)}</div>`;
+    };
+    const mesAtual = String(f.ano) === hoje.slice(0, 4) ? +hoje.slice(5, 7) - 1 : -1;
     return `
-      <div class="barra filtros" data-filtro="datas">
-        <div class="nav-mes"><button class="btn" data-acao="ano-datas" data-ano="${f.ano - 1}">‹</button><h2>${f.ano}</h2><button class="btn" data-acao="ano-datas" data-ano="${f.ano + 1}">›</button></div>
-        <select data-f="cat"><option value="">Todas as categorias</option>${Object.entries(DATAS.CATEGORIAS).map(([k, c]) => `<option value="${k}"${f.cat === k ? ' selected' : ''}>${c.nome}</option>`).join('')}</select>
-        <label class="tog"><input type="checkbox" data-f="ocultas"${f.ocultas ? ' checked' : ''}> Mostrar ocultas</label>
-        <span class="espaco"></span><button class="btn prim" data-acao="nova-data">+ Data da IPJC</button>
+      <div class="barra filtros datas-barra" data-filtro="datas">
+        <div class="nav-ano"><button class="btn" data-acao="ano-datas" data-ano="${f.ano - 1}" aria-label="Ano anterior">‹</button><h2>${f.ano}</h2><button class="btn" data-acao="ano-datas" data-ano="${f.ano + 1}" aria-label="Próximo ano">›</button></div>
+        <span class="espaco"></span>
+        ${leitor ? '' : `<label class="tog"><input type="checkbox" data-f="ocultas"${f.ocultas ? ' checked' : ''}> Mostrar ocultas</label><button class="btn prim" data-acao="nova-data">+ Data da IPJC</button>`}
       </div>
-      <p class="mudo nota">As datas do calendário da IPB e as móveis (Páscoa e as que dependem dela) são calculadas para qualquer ano. As campanhas mensais não têm calendário oficial único: variam entre fontes.</p>
-      <div class="meses-datas">${porMes.map((lista, i) => lista.length ? `
-        <section class="cartao"><h3>${U.MESES[i][0].toUpperCase() + U.MESES[i].slice(1)}</h3><ul class="lista datas">
-        ${lista.map((d) => { const k = `${f.ano}:${d.id}`, oculta = db.datasOcultas.includes(d.id), feito = db.posts.some((p) => p.dataComemorativa === d.id && (p.data || '').startsWith(String(f.ano))); return `<li class="item ${oculta ? 'oculta' : ''}">
-          <span class="data">${d.mensal ? 'mês todo' : U.fmt(d.inicio) + (d.fim ? ' a ' + U.fmt(d.fim) : '')}</span>
-          <span class="txt"><span class="pont" style="background:${d.cor || DATAS.CATEGORIAS[d.cat].cor}"></span>${esc(d.nome)}${feito ? ' ' + UI.chip('post planejado', 's-publicado') : ''}<small>${esc(db.datasNotas[k] || d.ideia || '')}</small></span>
-          <span class="nw"><button class="btn peq" data-acao="post-de-data" data-id="${d.id}" data-data="${d.inicio}">Post</button>
-          <button class="icone" data-acao="nota-data" data-k="${k}" title="Anotar ideia" aria-label="Anotar ideia">✎</button>
-          ${d.cat === 'igreja' ? `<button class="icone" data-acao="excluir-data" data-id="${d.id}" aria-label="Excluir">🗑</button>` : `<button class="icone" data-acao="ocultar-data" data-id="${d.id}" title="${oculta ? 'Mostrar' : 'Ocultar'}" aria-label="${oculta ? 'Mostrar' : 'Ocultar'}">${oculta ? '◉' : '◌'}</button>`}</span></li>`; }).join('')}
-        </ul></section>` : '').join('')}</div>`;
+      <div class="cat-filtro" role="group" aria-label="Filtrar por categoria">
+          <button class="cat-chip ${!f.cat ? 'ativo' : ''}" data-acao="cat-datas" data-cat="">Todas</button>
+          ${Object.entries(CAT).map(([k, c]) => `<button class="cat-chip ${f.cat === k ? 'ativo' : ''}" data-acao="cat-datas" data-cat="${k}" style="--c:${c.cor}"><span class="pont" style="background:${c.cor}"></span>${c.nome}</button>`).join('')}
+        </div>
+
+      <nav class="meses-salto" aria-label="Ir para o mês">${porMes.map((m, i) => { const n = m.camp.length + m.datas.length; return `<button class="${i === mesAtual ? 'atual' : ''}" data-acao="ir-mes-datas" data-m="${i}"${n ? '' : ' disabled'}>${U.MESES[i].slice(0, 3)}<small>${n || ''}</small></button>`; }).join('')}</nav>
+      <div class="datas-ano">${porMes.map((m, i) => (m.camp.length || m.datas.length ? `
+        <section class="cartao mes-datas ${i === mesAtual ? 'atual' : ''}" id="mes-datas-${i}">
+          <header class="md-cab"><h3>${U.MESES[i][0].toUpperCase() + U.MESES[i].slice(1)}</h3><span class="mudo">${m.datas.length ? `${m.datas.length} ${m.datas.length > 1 ? 'datas' : 'data'}` : ''}${m.datas.length && m.camp.length ? ' · ' : ''}${m.camp.length ? `${m.camp.length} ${m.camp.length > 1 ? 'campanhas do mês' : 'campanha do mês'}` : ''}</span></header>
+          ${m.camp.length ? `<div class="camp-grade">${m.camp.map(campanha).join('')}</div>` : ''}
+          ${m.datas.length ? `<ul class="dl-lista">${m.datas.map(linha).join('')}</ul>` : ''}
+        </section>` : '')).join('') || '<p class="mudo">Nenhuma data nessa categoria.</p>'}</div>
+      <p class="mudo nota">As datas do calendário da IPB e as móveis (Páscoa e as que dependem dela) são calculadas para qualquer ano. As campanhas mensais não têm calendário oficial único: variam entre fontes.</p>`;
   }
 
   // ================== MÉTRICAS ==================
@@ -1404,6 +1433,8 @@
     'reabrir-demanda': (el) => { const d = db.demandas.find((x) => x.id === el.dataset.id); d.status = 'Em produção'; delete d.concluidaEm; salvar(`Demanda reaberta: ${d.titulo}`); UI.toast('Demanda reaberta.'); render(); },
     'cobrar-info':(el) => U.copiar(textoWhats(db.demandas.find((x) => x.id === el.dataset.id).tipo, db.demandas.find((x) => x.id === el.dataset.id))),
     'ano-datas': (el) => { estado.filtros.datas.ano = +el.dataset.ano; render(); },
+    'cat-datas': (el) => { estado.filtros.datas.cat = el.dataset.cat; render(); },
+    'ir-mes-datas': (el) => { const alvo = $('#mes-datas-' + el.dataset.m); if (alvo) window.scrollTo({ top: alvo.getBoundingClientRect().top + window.scrollY - ($('.topo').offsetHeight + ($('.meses-salto').offsetHeight || 0) + 12), behavior: 'smooth' }); },
     'ocultar-data': (el) => { const id = el.dataset.id; db.datasOcultas = db.datasOcultas.includes(id) ? db.datasOcultas.filter((x) => x !== id) : [...db.datasOcultas, id]; salvar('Datas ocultas'); render(); },
     'nota-data': (el) => { const t = prompt('Ideia de conteúdo para esta data:', db.datasNotas[el.dataset.k] || ''); if (t == null) return; db.datasNotas[el.dataset.k] = t; salvar('Ideia para data'); render(); },
     'nova-data': () => {

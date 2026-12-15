@@ -44,7 +44,7 @@ Além dos tipos digitais, há **Material impresso** (banner, faixa, cartaz, flye
 
 ## Acessos de visualização
 
-Em **Configurações › Acessos de visualização**, crie um acesso com o nome e uma senha para outra pessoa (por exemplo, a liderança do próximo ano). Ela entra no mesmo endereço com a senha dela e vê só o **calendário editorial** e as **demandas em aberto**, sem poder editar. O portal publica para ela um arquivo separado (`data/visao.enc.json`), criptografado, que contém apenas isso: métricas, relatórios, contatos e configurações não vão nesse arquivo. Ao remover um acesso, a chave é trocada e a pessoa não consegue mais abrir.
+Em **Configurações › Acessos de visualização**, crie um acesso com o nome e uma senha para outra pessoa (por exemplo, a liderança do próximo ano). Ela entra no mesmo endereço com a senha dela e vê o **painel**, o **calendário editorial**, a **programação da igreja**, as **demandas em aberto**, as **publicações e legendas** e as **datas comemorativas**, sem poder editar. O portal publica para ela um arquivo separado (`data/visao.enc.json`), criptografado, que contém apenas isso: métricas, relatórios, contatos e configurações não vão nesse arquivo. Ao remover um acesso, a chave é trocada e a pessoa não consegue mais abrir.
 
 ## Como a senha protege os dados
 
