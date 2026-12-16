@@ -9,7 +9,7 @@
   const STATUS_POST = ['Ideia', 'Em produção', 'Pronto', 'Agendado', 'Publicado', 'Cancelado'];
   const STATUS_DEM = ['Nova', 'Aguardando informações', 'Em produção', 'Concluída', 'Cancelada'];
   const ABERTAS = ['Nova', 'Aguardando informações', 'Em produção'];
-  const VERSAO = '16/12/2026 · excluir demandas';
+  const VERSAO = '16/12/2026 · prazo "Entregar até"';
 
   const TIPOS = {
     evento: { nome: 'Divulgação de evento / programação', prod: ['Arte de divulgação (feed)', 'Versão para stories', 'Lembrete na véspera ou no dia', 'Combinar cobertura do evento'] },
@@ -59,7 +59,7 @@
     { k: 'convidado', l: 'Preletor / convidado (nome completo e título)', tipos: ['evento', 'transmissao', 'podcast', 'video'] },
     { k: 'homenageado', l: 'Quem será homenageado', tipos: ['homenagem'], obrig: ['homenagem'] },
     { k: 'vaiParaRedes', l: 'Precisa ir para as redes?', t: 'select', opcoes: ['Sim', 'Não'], obrig: true, tipos: TIPOS_DIGITAIS },
-    { k: 'prazoPublicacao', l: 'Precisa estar publicado até', lFisico: 'Precisa estar pronto até', t: 'date', obrig: true },
+    { k: 'prazoPublicacao', l: 'Entregar até', lFisico: 'Entregar até', t: 'date', obrig: true },
     { k: 'redes', l: 'Onde publicar', t: 'multi', opcoes: () => db.config.redes, tipos: TIPOS_DIGITAIS },
     { k: 'formatos', l: 'Formatos', t: 'multi', opcoes: () => db.config.formatos, tipos: TIPOS_DIGITAIS },
     { k: 'divulgarRedes', l: 'Também divulgar nas redes?', t: 'select', opcoes: ['Não', 'Sim'], tipos: ['impresso', 'lembranca', 'apresentacao'] },
@@ -74,14 +74,14 @@
   const opc = (f) => (typeof f.opcoes === 'function' ? f.opcoes() : f.opcoes);
   // Demandas digitais: "Precisa ir para as redes?" é obrigatório; o prazo de publicação só é obrigatório se a resposta for Sim.
   const vaiRedes = (d) => (ehFisico(d.tipo) ? '' : d.vaiParaRedes || '');
-  const rotuloPrazo = (d) => (ehFisico(d.tipo) || vaiRedes(d) === 'Não' ? 'Pronto até' : 'Publicar até');
+  const rotuloPrazo = () => 'Entregar até';
   const camposDoTipo = (tipo, v = {}) => {
     const fis = ehFisico(tipo), vai = fis ? '' : v.vaiParaRedes || '';
     return CAMPOS_DEM.filter((f) => (!f.tipos || !f.tipos.length || f.tipos.includes(tipo)) && !(vai === 'Não' && ['redes', 'formatos'].includes(f.k))).map((f) => {
       let l = fis && f.lFisico ? f.lFisico : f.l, obrig = f.obrig === true || (Array.isArray(f.obrig) && f.obrig.includes(tipo));
       if (f.k === 'prazoPublicacao' && !fis) {
         obrig = vai === 'Sim';
-        l = vai === 'Sim' ? 'Publicar nas redes até' : vai === 'Não' ? 'Precisa estar pronto até' : 'Se for para as redes, publicar até';
+        l = vai === '' ? 'Se for para as redes, entregar até' : 'Entregar até';
       }
       return { ...f, l, opcoes: f.opcoes ? opc(f) : undefined, obrig };
     });
@@ -576,7 +576,7 @@
       return `*${d.titulo}*\n${campos.filter((f) => d[f.k] && (!Array.isArray(d[f.k]) || d[f.k].length)).map((f) => `• ${f.l.split(':')[0]}: ${Array.isArray(d[f.k]) ? d[f.k].join(', ') : f.t === 'date' ? U.fmt(d[f.k], { ano: true }) : d[f.k]}`).join('\n')}`;
     }
     const fis = ehFisico(tipo);
-    return `${d ? `Olá! Para preparar ${fis ? '' : 'a divulgação de '}*${d.titulo}*, ainda preciso de:` : `Olá! Para preparar ${fis ? 'este material' : 'a divulgação nas redes da IPJC'}, preciso destas informações (${TIPOS[tipo].nome.toLowerCase()}):`}\n\n${lista.map((f, i) => `${i + 1}. ${f.l}${f.obrig && !d ? ' *' : ''}${f.t === 'multi' ? ` (${f.opcoes.join(' / ')})` : ''}${f.t === 'select' && f.k !== 'ministerio' ? ` (${f.opcoes.join(' / ')})` : ''}`).join('\n')}\n\n${d ? '' : '* obrigatório\n'}Os pedidos precisam chegar com pelo menos ${prazo} dias de antecedência${ehFisico(tipo) ? ' da data em que o material precisa estar pronto (impressos podem precisar de mais tempo por causa da gráfica)' : ' da data de publicação'}. Obrigada!`;
+    return `${d ? `Olá! Para preparar ${fis ? '' : 'a divulgação de '}*${d.titulo}*, ainda preciso de:` : `Olá! Para preparar ${fis ? 'este material' : 'a divulgação nas redes da IPJC'}, preciso destas informações (${TIPOS[tipo].nome.toLowerCase()}):`}\n\n${lista.map((f, i) => `${i + 1}. ${f.l}${f.obrig && !d ? ' *' : ''}${f.t === 'multi' ? ` (${f.opcoes.join(' / ')})` : ''}${f.t === 'select' && f.k !== 'ministerio' ? ` (${f.opcoes.join(' / ')})` : ''}`).join('\n')}\n\n${d ? '' : '* obrigatório\n'}Os pedidos precisam chegar com pelo menos ${prazo} dias de antecedência${ehFisico(tipo) ? ' da data em que o material precisa estar pronto (impressos podem precisar de mais tempo por causa da gráfica)' : ' da data de entrega'}. Obrigada!`;
   }
 
   // ================== PUBLICAÇÕES ==================
