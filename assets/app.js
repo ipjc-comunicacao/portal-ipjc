@@ -9,7 +9,7 @@
   const STATUS_POST = ['Ideia', 'Em produção', 'Pronto', 'Agendado', 'Publicado', 'Cancelado'];
   const STATUS_DEM = ['Nova', 'Aguardando informações', 'Em produção', 'Concluída', 'Cancelada'];
   const ABERTAS = ['Nova', 'Aguardando informações', 'Em produção'];
-  const VERSAO = '15/12/2026 · recuperar o que não sincronizou';
+  const VERSAO = '16/12/2026 · excluir demandas';
 
   const TIPOS = {
     evento: { nome: 'Divulgação de evento / programação', prod: ['Arte de divulgação (feed)', 'Versão para stories', 'Lembrete na véspera ou no dia', 'Combinar cobertura do evento'] },
@@ -547,7 +547,7 @@
     return `
       <div class="barra"><a class="btn" href="#demandas">‹ Demandas</a><span class="espaco"></span>
         <button class="btn" data-acao="cobrar-info" data-id="${d.id}">${falta.length ? 'Pedir o que falta (WhatsApp)' : 'Copiar resumo'}</button>
-        <button class="btn" data-acao="editar-demanda" data-id="${d.id}">Editar</button>
+        <button class="btn perigo" data-acao="excluir-demanda" data-id="${d.id}">Excluir</button><button class="btn" data-acao="editar-demanda" data-id="${d.id}">Editar</button>
         ${fisico || vaiRedes(d) === 'Não' ? `<button class="btn" data-acao="post-de-demanda" data-id="${d.id}">+ Post de divulgação</button>` : `<button class="btn${ABERTAS.includes(d.status) ? '' : ' prim'}" data-acao="post-de-demanda" data-id="${d.id}">+ Post para esta demanda</button>`}
         ${ABERTAS.includes(d.status) ? `<button class="btn prim" data-acao="concluir-demanda" data-id="${d.id}">${fisico || vaiRedes(d) === 'Não' ? 'Marcar como entregue' : 'Marcar como concluída'}</button>` : `<button class="btn" data-acao="data-entrega" data-id="${d.id}">Entregue em ${U.fmt(d.concluidaEm, { ano: true })}: alterar</button><button class="btn" data-acao="reabrir-demanda" data-id="${d.id}">Reabrir</button>`}</div>
       <div class="grade-2 larga-esq">
@@ -1475,6 +1475,14 @@
       const nova = d.status !== 'Concluída';
       d.status = 'Concluída'; d.concluidaEm = data === U.hoje() ? new Date().toISOString() : data + 'T12:00:00';
       salvar(`${nova ? 'Demanda concluída' : 'Data de entrega'}: ${d.titulo}`); UI.fechar(); UI.toast(nova ? `Demanda concluída em ${U.fmt(data)}.` : `Data de entrega alterada para ${U.fmt(data)}.`); render();
+    },
+    'excluir-demanda': (el) => {
+      const d = db.demandas.find((x) => x.id === el.dataset.id); if (!d) return;
+      const ps = db.posts.filter((p) => p.demandaId === d.id);
+      if (!confirm(`Excluir a demanda "${d.titulo}"?${ps.length ? `\n\n${ps.length > 1 ? `Os ${ps.length} posts ligados a ela continuam` : 'O post ligado a ela continua'} no calendário, só sem o vínculo com a demanda.` : ''}\n\nSe ela só não vai mais acontecer, prefira mudar a situação para "Cancelada": assim fica o registro.`)) return;
+      ps.forEach((p) => delete p.demandaId);
+      db.demandas = db.demandas.filter((x) => x.id !== d.id);
+      salvar(`Exclui demanda: ${d.titulo}`); UI.toast('Demanda excluída.'); location.hash = '#demandas';
     },
     'reabrir-demanda': (el) => { const d = db.demandas.find((x) => x.id === el.dataset.id); d.status = 'Em produção'; delete d.concluidaEm; salvar(`Demanda reaberta: ${d.titulo}`); UI.toast('Demanda reaberta.'); render(); },
     'cobrar-info':(el) => U.copiar(textoWhats(db.demandas.find((x) => x.id === el.dataset.id).tipo, db.demandas.find((x) => x.id === el.dataset.id))),
