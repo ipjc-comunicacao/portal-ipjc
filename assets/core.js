@@ -242,6 +242,7 @@
     db.datasOcultas = db.datasOcultas || [];
     db.datasNotas = db.datasNotas || {};
     db.temas = db.temas || [];
+    db.rotinas = db.rotinas || [];
     db.config = Object.assign({
       redes: ['Instagram', 'Facebook', 'YouTube', 'Spotify'],
       prazoMinimoDias: 10,

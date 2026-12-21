@@ -9,7 +9,7 @@
   const STATUS_POST = ['Ideia', 'Em produção', 'Pronto', 'Agendado', 'Publicado', 'Cancelado'];
   const STATUS_DEM = ['Nova', 'Aguardando informações', 'Em produção', 'Concluída', 'Cancelada'];
   const ABERTAS = ['Nova', 'Aguardando informações', 'Em produção'];
-  const VERSAO = '21/12/2026 · certificados e formulários';
+  const VERSAO = '21/12/2026 · rotinas';
 
   const TIPOS = {
     evento: { nome: 'Divulgação de evento / programação', prod: ['Arte de divulgação (feed)', 'Versão para stories', 'Lembrete na véspera ou no dia', 'Combinar cobertura do evento'] },
@@ -194,6 +194,7 @@
     calendario: { nome: 'Calendário editorial', ic: '▦', f: vCalendario },
     programacao: { nome: 'Programação da igreja', ic: '⛪', f: vProgramacao },
     demandas: { nome: 'Demandas', ic: '✎', f: vDemandas },
+    rotinas: { nome: 'Rotinas', ic: '↻', f: vRotinas },
     publicacoes: { nome: 'Publicações e legendas', ic: '❏', f: vPublicacoes },
     datas: { nome: 'Datas comemorativas', ic: '✦', f: vDatas },
     metricas: { nome: 'Métricas', ic: '▤', f: vMetricas },
@@ -201,7 +202,7 @@
     checklists: { nome: 'Checklists e marca', ic: '☑', f: vChecklists },
     config: { nome: 'Configurações', ic: '⚙', f: vConfig },
   };
-  const estado = { mes: U.hoje().slice(0, 7), camadas: { posts: true, entregas: true, eventos: true, rotina: false, ipb: true, crista: true, civil: true, campanha: true, igreja: true }, vistaCal: 'grade', filtros: {} };
+  const estado = { mes: U.hoje().slice(0, 7), camadas: { posts: true, entregas: true, eventos: true, rotina: false, ipb: true, crista: true, civil: true, campanha: true, igreja: true, rotinas: true }, vistaCal: 'grade', filtros: {} };
 
   // ================== ACESSO DE VISUALIZAÇÃO ==================
   // O que a pessoa de visualização recebe: calendário (posts, programação, datas) e demandas em aberto. Sem métricas, relatórios nem contatos.
@@ -210,7 +211,7 @@
     return {
       version: 1, visao: true, nomes: (db.config.acessos?.usuarios || []).map((u) => u.nome),
       config: pega(db.config, ['redes', 'linhas', 'formatos', 'ministerios', 'prazoMinimoDias']),
-      eventos: db.eventos, temas: db.temas, datasCustom: db.datasCustom, datasOcultas: db.datasOcultas, datasNotas: db.datasNotas || {},
+      eventos: db.eventos, temas: db.temas, rotinas: db.rotinas || [], datasCustom: db.datasCustom, datasOcultas: db.datasOcultas, datasNotas: db.datasNotas || {},
       eventosComDemanda: [...new Set(db.demandas.filter((d) => d.eventoId && d.status !== 'Cancelada').map((d) => d.eventoId))],
       posts: db.posts.filter((p) => p.status !== 'Cancelado').map((p) => pega(p, ['id', 'titulo', 'data', 'hora', 'redes', 'formato', 'status', 'linha', 'legenda', 'link', 'demandaId', 'eventoId', 'dataComemorativa'])),
       demandas: db.demandas.filter((d) => ABERTAS.includes(d.status)).map((d) => pega(d, ['id', 'titulo', 'tipo', 'ministerio', 'ministerioOutro', 'solicitante', 'status', 'prazoPublicacao', 'solicitadoEm', 'criadoEm', 'objetivo', 'publico', 'vaiParaRedes', 'redes', 'formatos', 'textoBase', 'versiculo', 'tamanho', 'quantidade', 'material', 'localUso', 'perguntas', 'respostasPara', 'finalidade', 'vagas', 'ondeDivulgar', 'certModelo', 'certLocal', 'certEntrega', 'oficiante', 'pessoas', 'listaNomes', 'cargaHoraria', 'assinaturas', 'dataEvento', 'horaEvento', 'local', 'eventoId', 'check'])),
@@ -250,7 +251,7 @@
         ${posts.length ? `<section class="cartao"><h3>Posts desta demanda</h3><ul class="lista-simples">${posts.map((p) => `<li><button class="link" data-acao="editar-post" data-id="${p.id}">${esc(p.titulo)}</button> <small class="mudo">${U.fmt(p.data)} · ${esc(p.status)}</small></li>`).join('')}</ul></section>` : ''}</div></div>`;
   }
   const ACOES_LEITOR = ['mes', 'vista-cal', 'editar-post', 'sair', 'menu', 'fechar', 'copiar', 'ano-datas', 'cat-datas', 'ir-mes-datas'];
-  const ROTAS_LEITOR = ['painel', 'calendario', 'programacao', 'demandas', 'publicacoes', 'datas'];
+  const ROTAS_LEITOR = ['painel', 'calendario', 'programacao', 'demandas', 'rotinas', 'publicacoes', 'datas'];
   const podeVer = (r) => !leitor || ROTAS_LEITOR.includes(r);
   const temDemanda = (evId) => (leitor ? (db.eventosComDemanda || []).includes(evId) : db.demandas.some((d) => d.eventoId === evId && d.status !== 'Cancelada'));
 
@@ -325,6 +326,7 @@
           ${alertasAgenda.length ? `<li><a href="#programacao">${alertasAgenda.length} itens da agenda com data a conferir</a></li>` : ''}
           ${Store.copiasAntigas().length > +(localStorage.getItem('ipjc.copias.conferidas') || 0) ? `<li><button class="link" data-acao="recuperar-copias">Este aparelho guardou uma cópia de antes da troca de senha: confira se falta algo</button></li>` : ''}
         `;
+    const rotSemana = agendaRotinas('0000-01-01', em7).filter((o) => !o.feita || o.d >= hoje);
     const kpi = (n, l, href, cls = '') => `<a class="kpi ${cls}" href="${href}"><strong>${n}</strong><span>${l}</span></a>`;
     return `
       ${temas.map((t) => `<div class="faixa-tema">${esc(t.tema)}</div>`).join('')}
@@ -334,6 +336,7 @@
         ${kpi(semana.length, 'posts nos próximos 7 dias', '#calendario')}
         ${kpi(semDivulgacao.length, 'eventos sem divulgação (45 dias)', '#programacao', semDivulgacao.length ? 'atencao' : '')}
       </div>
+      ${rotSemana.length ? `<section class="cartao"><h3>Rotinas <small class="mudo">atrasadas e desta semana</small> <a class="link-peq" href="#rotinas">ver todas</a></h3><ul class="lista">${rotSemana.map(linhaOcorrencia).join('')}</ul></section>` : ''}
       <section class="cartao"><h3>Próximos 7 dias</h3>${semana.length ? `<ul class="lista">${semana.map(itemPost).join('')}</ul>` : '<p class="mudo">Nenhum post planejado para esta semana.</p>'}</section>
       <div class="grade-2">
         <section class="cartao"><h3>Eventos para divulgar</h3>${semDivulgacao.length ? `<ul class="lista">${semDivulgacao.slice(0, 10).map((e) => `<li class="item"><span class="data">${U.fmt(e.data)} <small>${U.diaSemana(e.data)}</small></span><span class="txt">${esc(e.titulo)}<small>${esc(e.ministerio)}</small></span>${leitor ? '' : `<button class="btn peq" data-acao="post-de-evento" data-id="${e.id}">Planejar post</button>`}</li>`).join('')}</ul>${semDivulgacao.length > 10 ? `<p><a href="#programacao">Ver todos (${semDivulgacao.length})</a></p>` : ''}` : '<p class="mudo">Todos os eventos dos próximos 45 dias já têm post ou demanda.</p>'}</section>
@@ -357,12 +360,13 @@
     const prim = new Date(a, m - 1, 1), dias = new Date(a, m, 0).getDate(), ini = prim.getDay();
     const campanhas = c.campanha ? datasAno(a).filter((d) => d.mensal && d.inicio.slice(0, 7) === ym) : [];
     const tema = db.temas.find((t) => t.ano === a && t.mes === m);
-    const camadas = [['posts', 'Posts'], ['entregas', 'Prazos de demandas'], ['eventos', 'Programação'], ['rotina', 'Rotina semanal'], ['ipb', 'IPB'], ['crista', 'Cristãs'], ['civil', 'Civis'], ['igreja', 'IPJC'], ['campanha', 'Campanhas']];
+    const camadas = [['posts', 'Posts'], ['entregas', 'Prazos de demandas'], ['eventos', 'Programação'], ['rotina', 'Programação semanal'], ['rotinas', 'Rotinas'], ['ipb', 'IPB'], ['crista', 'Cristãs'], ['civil', 'Civis'], ['igreja', 'IPJC'], ['campanha', 'Campanhas']];
     const conteudoDia = (iso) => {
       const itens = [];
       for (const d of datasNoDia(iso)) if (c[d.cat]) itens.push(`<div class="ev data-c cat-${d.cat}" title="${esc(d.nome)}">${esc(d.nome)}</div>`);
       if (c.eventos || c.rotina) for (const e of eventosNoDia(iso, c.rotina)) { if (e.tipo === 'rotina' && !c.rotina) continue; if (e.tipo !== 'rotina' && !c.eventos) continue; itens.push(`<div class="ev evt tipo-${e.tipo}" title="${esc(e.titulo)}">${e.hora ? `<b>${esc(e.hora)}</b> ` : ''}${esc(e.titulo.replace(/^\d{1,2}h\d{0,2}( às ?\d{1,2}h\d{0,2})? – /, ''))}</div>`); }
       if (c.entregas) for (const d of db.demandas.filter((d) => d.prazoPublicacao === iso && ABERTAS.includes(d.status) && (ehFisico(d.tipo) || !db.posts.some((p) => p.demandaId === d.id)))) itens.push(`<a class="ev entrega" href="#demandas/${d.id}" title="Prazo: ${esc(d.titulo)}">Prazo: ${esc(d.titulo)}<small>${esc(TIPOS[d.tipo]?.nome.split(' (')[0] || '')}</small></a>`);
+      if (c.rotinas) for (const { r, d } of rotinasNoDia(iso)) itens.push(`<a class="ev rot ${r.feitos?.[d] ? 'feita' : d < U.hoje() ? 'atrasada' : ''}" href="#rotinas" title="Rotina: ${esc(r.titulo)}${r.para ? ' (para ' + esc(r.para) + ')' : ''}">${r.feitos?.[d] ? '✓ ' : '↻ '}${esc(r.titulo)}</a>`);
       if (c.posts) for (const p of db.posts.filter((p) => p.data === iso)) itens.push(`<button class="ev post ${UI.statusClasse(p.status)}" data-acao="editar-post" data-id="${p.id}" title="${esc(p.status)}: ${esc(p.titulo)}">${esc(p.titulo || '(sem título)')}<small>${esc((p.redes || []).map((r) => r.slice(0, 2)).join(' '))} · ${esc(p.status)}</small></button>`);
       return itens.join('');
     };
@@ -657,6 +661,94 @@
     }
     const fis = ehFisico(tipo);
     return `${d ? `Olá! Para preparar ${fis ? '' : 'a divulgação de '}*${d.titulo}*, ainda preciso de:` : `Olá! Para preparar ${fis ? 'este material' : 'a divulgação nas redes da IPJC'}, preciso destas informações (${TIPOS[tipo].nome.toLowerCase()}):`}\n\n${lista.map((f, i) => `${i + 1}. ${f.l}${f.whats ? ` (${f.whats})` : ''}${f.obrig && !d ? ' *' : ''}${f.t === 'multi' ? ` (${f.opcoes.join(' / ')})` : ''}${f.t === 'select' && f.k !== 'ministerio' ? ` (${f.opcoes.join(' / ')})` : ''}`).join('\n')}\n\n${d ? '' : '* obrigatório\n'}Os pedidos precisam chegar com pelo menos ${prazo} dias de antecedência${ehFisico(tipo) ? ' da data em que o material precisa estar pronto (impressos podem precisar de mais tempo por causa da gráfica)' : ' da data de entrega'}. Obrigada!`;
+  }
+
+  // ================== ROTINAS ==================
+  // Tarefas que se repetem (ex.: toda segunda, enviar a lista de inscritos ao responsável) até uma data final.
+  const FREQ_ROT = [{ v: 'semanal', l: 'Toda semana' }, { v: 'quinzenal', l: 'A cada 15 dias' }, { v: 'mensal', l: 'Todo mês' }, { v: 'util', l: 'Todo dia útil' }];
+  const DIAS_SEM = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
+  const rotinas = () => db.rotinas || [];
+  function ocorrencias(r, ate = '9999-12-31') {
+    const fim = r.fim && r.fim < ate ? r.fim : ate, out = [];
+    let d = r.inicio; if (!d) return out;
+    if (r.freq === 'mensal') {
+      let [a, m] = d.split('-').map(Number);
+      for (let i = 0; i < 240; i++) {
+        const x = `${a}-${String(m).padStart(2, '0')}-${String(Math.min(+r.diaMes || 1, new Date(a, m, 0).getDate())).padStart(2, '0')}`;
+        if (x > fim) break; if (x >= r.inicio) out.push(x);
+        if (++m > 12) { m = 1; a++; }
+      }
+      return out;
+    }
+    if (r.freq === 'util') { for (; d <= fim && out.length < 1500; d = U.addDias(d, 1)) { const w = new Date(d + 'T12:00:00').getDay(); if (w > 0 && w < 6) out.push(d); } return out; }
+    const alvo = +(r.diaSemana ?? 1); for (let i = 0; i < 7 && new Date(d + 'T12:00:00').getDay() !== alvo; i++) d = U.addDias(d, 1);
+    for (const passo = r.freq === 'quinzenal' ? 14 : 7; d <= fim && out.length < 1500; d = U.addDias(d, passo)) out.push(d);
+    return out;
+  }
+  const rotinasNoDia = (iso) => rotinas().filter((r) => !r.pausada && ocorrencias(r, iso).includes(iso)).map((r) => ({ r, d: iso }));
+  const descRotina = (r) => {
+    const dia = DIAS_SEM[+(r.diaSemana ?? 1)], toda = [0, 6].includes(+(r.diaSemana ?? 1)) ? 'Todo' : 'Toda';
+    const base = r.freq === 'semanal' ? `${toda} ${dia}` : r.freq === 'quinzenal' ? `A cada 15 dias, ${[0, 6].includes(+r.diaSemana) ? 'no' : 'na'} ${dia}` : r.freq === 'mensal' ? `Todo dia ${r.diaMes || 1} do mês` : 'Todo dia útil';
+    return `${base}${r.fim ? `, até ${U.fmt(r.fim, { ano: true })}` : ''}`;
+  };
+  // Ocorrências de todas as rotinas entre duas datas (com a situação de cada uma)
+  function agendaRotinas(de, ate) {
+    const hoje = U.hoje();
+    return rotinas().filter((r) => !r.pausada).flatMap((r) => ocorrencias(r, ate).filter((d) => d >= de).map((d) => ({ r, d, feita: !!r.feitos?.[d], atrasada: !r.feitos?.[d] && d < hoje })))
+      .sort((a, b) => a.d.localeCompare(b.d) || a.r.titulo.localeCompare(b.r.titulo));
+  }
+  function linhaOcorrencia({ r, d, feita, atrasada }) {
+    const hoje = U.hoje();
+    return `<li class="item rot-item ${feita ? 'feita' : ''} ${atrasada ? 'atrasada' : ''}">
+      <span class="data">${U.fmt(d)} <small>${d === hoje ? 'hoje' : U.diaSemana(d)}</small></span>
+      <span class="txt">${esc(r.titulo)}<small>${r.para ? `Para ${esc(r.para)}${r.contato ? ' · ' + esc(r.contato) : ''}` : esc(descRotina(r))}</small></span>
+      ${leitor ? UI.chip(feita ? 'feito' : atrasada ? 'atrasado' : d === hoje ? 'hoje' : 'a fazer', feita ? 's-publicado' : atrasada ? 'alerta' : 'cinza')
+        : `<button class="btn peq ${feita || d > hoje ? '' : 'prim'}" data-acao="rotina-feito" data-id="${r.id}" data-d="${d}">${feita ? '✓ Feito' : 'Marcar como feito'}</button>`}</li>`;
+  }
+  function vRotinas() {
+    const hoje = U.hoje(), todas = rotinas();
+    const pendentes = agendaRotinas('0000-01-01', hoje).filter((o) => !o.feita);
+    const proximas = agendaRotinas(U.addDias(hoje, 1), U.addDias(hoje, 14));
+    const ativas = todas.filter((r) => !r.fim || r.fim >= hoje), encerradas = todas.filter((r) => r.fim && r.fim < hoje);
+    const cartao = (r) => {
+      const oc = ocorrencias(r), feitas = oc.filter((d) => r.feitos?.[d]).length, atrasadas = oc.filter((d) => d < hoje && !r.feitos?.[d]).length;
+      const prox = oc.find((d) => d >= hoje && !r.feitos?.[d]);
+      return `<article class="cartao rot-cartao ${r.pausada ? 'pausada' : ''}">
+        <header><div><h3>${esc(r.titulo)}</h3><p class="mudo">${esc(descRotina(r))}${r.pausada ? ' · pausada' : ''}</p></div>
+          ${leitor ? '' : `<div class="rot-acoes"><button class="btn peq" data-acao="editar-rotina" data-id="${r.id}">Editar</button></div>`}</header>
+        ${r.para ? `<p><b>Para:</b> ${esc(r.para)}${r.contato ? ` <span class="mudo">· ${esc(r.contato)}</span>` : ''}</p>` : ''}
+        ${r.obs ? `<p class="pre mudo">${esc(r.obs)}</p>` : ''}
+        <div class="rot-prog"><div class="progresso"><span style="width:${oc.length ? Math.round(feitas / oc.length * 100) : 0}%"></span></div><small>${feitas} de ${oc.length} feitas${atrasadas ? ` · <b class="alerta-txt">${atrasadas} ${atrasadas > 1 ? 'atrasadas' : 'atrasada'}</b>` : ''}${prox ? ` · próxima: ${U.fmt(prox)} (${U.diaSemana(prox)})` : ''}</small></div>
+        <div class="rot-datas">${oc.slice(0, 120).map((d) => { const f = !!r.feitos?.[d], atr = !f && d < hoje; const cls = `rot-d ${f ? 'feita' : atr ? 'atrasada' : d === hoje ? 'hoje' : ''}`, tit = `${U.fmt(d, { ano: true })}: ${f ? 'feito' : atr ? 'atrasado' : 'a fazer'}`;
+          return leitor ? `<span class="${cls}" title="${tit}">${U.fmt(d)}</span>` : `<button class="${cls}" data-acao="rotina-feito" data-id="${r.id}" data-d="${d}" title="${tit}">${f ? '✓ ' : ''}${U.fmt(d)}</button>`; }).join('')}${oc.length > 120 ? '<span class="mudo">…</span>' : ''}</div>
+      </article>`;
+    };
+    return `
+      <div class="barra"><p class="mudo" style="margin:0">Tarefas que se repetem até uma data: envios, conferências, relatórios.</p><span class="espaco"></span>${leitor ? '' : '<button class="btn prim" data-acao="nova-rotina">+ Nova rotina</button>'}</div>
+      ${todas.length ? `<div class="grade-2">
+        <section class="cartao"><h3>Para fazer agora</h3>${pendentes.length ? `<ul class="lista">${pendentes.map(linhaOcorrencia).join('')}</ul>` : '<p class="mudo">Nada pendente. Tudo em dia.</p>'}</section>
+        <section class="cartao"><h3>Próximos 14 dias</h3>${proximas.length ? `<ul class="lista">${proximas.map(linhaOcorrencia).join('')}</ul>` : '<p class="mudo">Nada nos próximos 14 dias.</p>'}</section>
+      </div>
+      <h2 class="sec-titulo">Rotinas ativas</h2>${ativas.length ? `<div class="rot-grade">${ativas.map(cartao).join('')}</div>` : '<p class="mudo">Nenhuma rotina ativa.</p>'}
+      ${encerradas.length ? `<details class="rot-encerradas"><summary>Encerradas (${encerradas.length})</summary><div class="rot-grade">${encerradas.map(cartao).join('')}</div></details>` : ''}`
+      : `<section class="cartao vazio"><p>Nenhuma rotina ainda.</p><p class="mudo">Exemplo: <i>toda segunda-feira, até 26/02/2027, enviar a lista de inscritos do acampamento dos homens para o irmão Alan Guimarães</i>.</p>${leitor ? '' : '<button class="btn prim" data-acao="nova-rotina">+ Criar a primeira rotina</button>'}</section>`}`;
+  }
+  function editarRotina(id) {
+    const r = id ? rotinas().find((x) => x.id === id) : { freq: 'semanal', diaSemana: '1', inicio: U.hoje() };
+    const campos = [
+      { k: 'titulo', l: 'O que fazer', obrig: true, classe: 'larg', ph: 'Ex.: Enviar a lista de inscritos do acampamento dos homens' },
+      { k: 'para', l: 'Para quem', ph: 'Ex.: irmão Alan Guimarães' }, { k: 'contato', l: 'Contato', ph: 'WhatsApp ou e-mail' },
+      { k: 'freq', l: 'Repete', t: 'select', vazio: false, opcoes: FREQ_ROT },
+      { k: 'diaSemana', l: 'Dia da semana', t: 'select', vazio: false, opcoes: DIAS_SEM.map((l, v) => ({ v: String(v), l: l[0].toUpperCase() + l.slice(1) })), classe: 'so-semana' },
+      { k: 'diaMes', l: 'Dia do mês', t: 'number', classe: 'so-mes', ph: 'Ex.: 5' },
+      { k: 'inicio', l: 'A partir de', t: 'date', obrig: true }, { k: 'fim', l: 'Até', t: 'date', ajuda: 'Deixe em branco se não tiver data para acabar.' },
+      { k: 'obs', l: 'Observações', t: 'area', rows: 2, classe: 'larg' },
+      { k: 'pausada', l: 'Pausar esta rotina (some do painel e do calendário)', t: 'bool', classe: 'larg' },
+    ];
+    UI.modal({ titulo: id ? 'Editar rotina' : 'Nova rotina',
+      corpo: `<form id="form-rotina" class="form-grade freq-${esc(r.freq)}" data-id="${esc(id || '')}">${campos.map((f) => UI.campo(f, f.t === 'bool' ? !!r[f.k] : r[f.k] == null ? '' : String(r[f.k]))).join('')}</form>`,
+      rodape: `${id ? `<button class="btn perigo" data-acao="excluir-rotina" data-id="${id}">Excluir</button>` : ''}<span class="espaco"></span><button class="btn prim" data-acao="salvar-rotina">Salvar</button>` });
+    UI._camposRotina = campos;
   }
 
   // ================== PUBLICAÇÕES ==================
@@ -1556,6 +1648,26 @@
       d.status = 'Concluída'; d.concluidaEm = data === U.hoje() ? new Date().toISOString() : data + 'T12:00:00';
       salvar(`${nova ? 'Demanda concluída' : 'Data de entrega'}: ${d.titulo}`); UI.fechar(); UI.toast(nova ? `Demanda concluída em ${U.fmt(data)}.` : `Data de entrega alterada para ${U.fmt(data)}.`); render();
     },
+    'nova-rotina': () => editarRotina(null),
+    'editar-rotina': (el) => editarRotina(el.dataset.id),
+    'salvar-rotina': () => {
+      const f = $('#form-rotina'), o = UI.lerForm(f, UI._camposRotina);
+      if (!o.titulo || !o.inicio) { UI.toast('Preencha o que fazer e a data de início.'); return; }
+      if (o.fim && o.fim < o.inicio) { UI.toast('A data final é antes do início.'); return; }
+      if (o.freq === 'mensal' && !(o.diaMes >= 1 && o.diaMes <= 31)) { UI.toast('Escolha o dia do mês (1 a 31).'); return; }
+      db.rotinas = db.rotinas || [];
+      let r = db.rotinas.find((x) => x.id === f.dataset.id);
+      if (!r) { r = { id: U.id(), criadoEm: new Date().toISOString(), feitos: {} }; db.rotinas.push(r); }
+      Object.assign(r, o);
+      salvar(`Rotina: ${r.titulo.slice(0, 50)}`); UI.fechar(); render();
+    },
+    'excluir-rotina': (el) => { if (!confirm('Excluir esta rotina e o histórico do que foi feito?')) return; db.rotinas = rotinas().filter((x) => x.id !== el.dataset.id); salvar('Exclui rotina'); UI.fechar(); render(); },
+    'rotina-feito': (el) => {
+      const r = rotinas().find((x) => x.id === el.dataset.id), d = el.dataset.d; if (!r) return;
+      r.feitos = r.feitos || {};
+      if (r.feitos[d]) { if (!confirm(`Desmarcar ${U.fmt(d)} como feito?`)) return; delete r.feitos[d]; } else r.feitos[d] = new Date().toISOString();
+      salvar(`Rotina ${r.feitos[d] ? 'feita' : 'desmarcada'}: ${r.titulo.slice(0, 40)} (${U.fmt(d)})`); render();
+    },
     'add-pessoa': () => redesenharDem((v) => ({ ...v, pessoas: [...(v.pessoas || []), {}] })),
     'rem-pessoa': (el) => redesenharDem((v) => ({ ...v, pessoas: (v.pessoas || []).filter((_, i) => i !== +el.dataset.i) })),
     'excluir-demanda': (el) => {
@@ -1698,6 +1810,7 @@
   }
   function onChange(e) {
     const t = e.target;
+    if (t.name === 'freq' && t.closest('#form-rotina')) { const f = $('#form-rotina'); f.className = f.className.replace(/freq-\S+/, 'freq-' + t.value); return; }
     if (t.dataset.camada) { estado.camadas[t.dataset.camada] = t.checked; render(); return; }
     const fil = t.closest('[data-filtro]');
     if (fil && t.dataset.f) { const f = estado.filtros[fil.dataset.filtro]; f[t.dataset.f] = t.type === 'checkbox' ? t.checked : t.value; if (t.type !== 'search') render(); return; }
