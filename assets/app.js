@@ -9,7 +9,7 @@
   const STATUS_POST = ['Ideia', 'Em produção', 'Pronto', 'Agendado', 'Publicado', 'Cancelado'];
   const STATUS_DEM = ['Nova', 'Aguardando informações', 'Em produção', 'Concluída', 'Cancelada'];
   const ABERTAS = ['Nova', 'Aguardando informações', 'Em produção'];
-  const VERSAO = '21/12/2026 · rotinas';
+  const VERSAO = '22/12/2026 · links da entrega';
 
   const TIPOS = {
     evento: { nome: 'Divulgação de evento / programação', prod: ['Arte de divulgação (feed)', 'Versão para stories', 'Lembrete na véspera ou no dia', 'Combinar cobertura do evento'] },
@@ -214,7 +214,7 @@
       eventos: db.eventos, temas: db.temas, rotinas: db.rotinas || [], datasCustom: db.datasCustom, datasOcultas: db.datasOcultas, datasNotas: db.datasNotas || {},
       eventosComDemanda: [...new Set(db.demandas.filter((d) => d.eventoId && d.status !== 'Cancelada').map((d) => d.eventoId))],
       posts: db.posts.filter((p) => p.status !== 'Cancelado').map((p) => pega(p, ['id', 'titulo', 'data', 'hora', 'redes', 'formato', 'status', 'linha', 'legenda', 'link', 'demandaId', 'eventoId', 'dataComemorativa'])),
-      demandas: db.demandas.filter((d) => ABERTAS.includes(d.status)).map((d) => pega(d, ['id', 'titulo', 'tipo', 'ministerio', 'ministerioOutro', 'solicitante', 'status', 'prazoPublicacao', 'solicitadoEm', 'criadoEm', 'objetivo', 'publico', 'vaiParaRedes', 'redes', 'formatos', 'textoBase', 'versiculo', 'tamanho', 'quantidade', 'material', 'localUso', 'perguntas', 'respostasPara', 'finalidade', 'vagas', 'ondeDivulgar', 'certModelo', 'certLocal', 'certEntrega', 'oficiante', 'pessoas', 'listaNomes', 'cargaHoraria', 'assinaturas', 'dataEvento', 'horaEvento', 'local', 'eventoId', 'check'])),
+      demandas: db.demandas.filter((d) => ABERTAS.includes(d.status) || (d.status === 'Concluída' && (d.concluidaEm || '') >= U.addDias(U.hoje(), -120))).map((d) => pega(d, ['id', 'titulo', 'tipo', 'ministerio', 'ministerioOutro', 'solicitante', 'status', 'prazoPublicacao', 'solicitadoEm', 'criadoEm', 'objetivo', 'publico', 'vaiParaRedes', 'redes', 'formatos', 'textoBase', 'versiculo', 'tamanho', 'quantidade', 'material', 'localUso', 'links', 'concluidaEm', 'perguntas', 'respostasPara', 'finalidade', 'vagas', 'ondeDivulgar', 'certModelo', 'certLocal', 'certEntrega', 'oficiante', 'pessoas', 'listaNomes', 'cargaHoraria', 'assinaturas', 'dataEvento', 'horaEvento', 'local', 'eventoId', 'check'])),
     };
   }
   let ultimaVisao = null;
@@ -248,6 +248,7 @@
         <dl class="briefing">${campos.map((f) => `<dt>${esc(f.l)}</dt><dd>${valorHTML(f, d[f.k], d)}</dd>`).join('')}</dl></section>
         <div><section class="cartao"><h3>Produção ${feitos}/${prod.length}</h3><div class="progresso"><span style="width:${prod.length ? Math.round(feitos / prod.length * 100) : 0}%"></span></div>
           <ul class="checklist auto">${prod.map((x) => `<li class="${d.check?.[x] ? 'feito' : ''}">${esc(x)}</li>`).join('')}</ul></section>
+        ${(d.links || []).length ? `<section class="cartao cartao-links"><h3>Links da entrega</h3>${linksHTML(d, false)}</section>` : ''}
         ${posts.length ? `<section class="cartao"><h3>Posts desta demanda</h3><ul class="lista-simples">${posts.map((p) => `<li><button class="link" data-acao="editar-post" data-id="${p.id}">${esc(p.titulo)}</button> <small class="mudo">${U.fmt(p.data)} · ${esc(p.status)}</small></li>`).join('')}</ul></section>` : ''}</div></div>`;
   }
   const ACOES_LEITOR = ['mes', 'vista-cal', 'editar-post', 'sair', 'menu', 'fechar', 'copiar', 'ano-datas', 'cat-datas', 'ir-mes-datas'];
@@ -542,6 +543,7 @@
           <span class="cd-prazo">${d.prazoPublicacao ? `${rotuloPrazo(d)} ${U.fmt(d.prazoPublicacao)} ${ABERTAS.includes(d.status) ? `(${dias < 0 ? `${-dias} dias atrasada` : dias === 0 ? 'hoje' : `em ${dias} dias`})` : ''}` : 'Sem prazo'}</span>
           ${falta.length && ABERTAS.includes(d.status) ? `<span class="falta">Faltam ${falta.length} informações</span>` : ''}
           ${foraDoPrazo(d) ? '<span class="falta">Pedida fora do prazo mínimo</span>' : ''}
+          ${(d.links || []).length ? `<span class="cd-links">↗ ${d.links.length} ${d.links.length > 1 ? 'links' : 'link'}</span>` : ''}
         </a>`; }).join('')}</div>` : '<p class="mudo">Nenhuma demanda aqui. Use "+ Nova demanda" quando chegar um pedido.</p>'}`;
   }
 
@@ -615,10 +617,40 @@
     salvar(`Demanda: ${d.titulo}`);
     location.hash = '#demandas/' + d.id;
   }
+  // ===== Links do que foi entregue (formulário, pasta no Drive, PDFs…) =====
+  const SUGESTOES_LINK = {
+    formulario: ['Link do formulário', 'Planilha de respostas'], certificado: ['Certificados em PDF (Drive)'], impresso: ['Arquivo final para a gráfica (Drive)', 'Arte (Drive)'],
+    lembranca: ['Arte da tag ou cartão (Drive)'], video: ['Vídeo final (Drive)', 'Vídeo publicado'], cobertura: ['Fotos (Drive)', 'Post da cobertura'],
+    apresentacao: ['Slides (Drive)'], campanha: ['Pasta da campanha (Drive)'],
+  };
+  const sugestoesLink = (tipo) => [...(SUGESTOES_LINK[tipo] || []), 'Arte final (Drive)', 'Pasta no Drive', 'Post publicado', 'Outro'].filter((x, i, l) => l.indexOf(x) === i);
+  const urlValida = (u) => /^https?:\/\/\S+\.\S+/.test(u);
+  const normUrl = (u) => { u = String(u || '').trim(); return u && !/^https?:\/\//i.test(u) && /^[\w-]+(\.[\w-]+)+/.test(u) ? 'https://' + u : u; };
+  const curtaUrl = (u) => u.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '').slice(0, 48) + (u.replace(/^https?:\/\/(www\.)?/, '').length > 48 ? '…' : '');
+  function linksHTML(d, editavel = !leitor) {
+    const ls = d.links || [];
+    return `${ls.length ? `<ul class="links-entrega">${ls.map((l) => `<li><span class="le-ic" aria-hidden="true">↗</span><div><a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.rotulo || 'Link')}</a><small>${esc(curtaUrl(l.url))}</small></div>
+      ${editavel ? `<button class="icone" data-acao="copiar" data-texto="${esc(l.url)}" title="Copiar link" aria-label="Copiar link">⧉</button><button class="icone" data-acao="remover-link" data-id="${d.id}" data-l="${l.id}" title="Remover" aria-label="Remover link">×</button>` : `<button class="icone" data-acao="copiar" data-texto="${esc(l.url)}" title="Copiar link" aria-label="Copiar link">⧉</button>`}</li>`).join('')}</ul>` : `<p class="mudo">${editavel ? 'Nenhum link ainda. Guarde aqui o que foi entregue: o link do formulário, a pasta no Drive, os PDFs…' : 'Nenhum link ainda.'}</p>`}
+      ${editavel ? formLinkHTML(d, 'link-novo') : ''}`;
+  }
+  function formLinkHTML(d, pref) {
+    return `<div class="form-link" data-pref="${pref}"><datalist id="${pref}-sug">${sugestoesLink(d.tipo).map((x) => `<option value="${esc(x)}">`).join('')}</datalist>
+      <input id="${pref}-rot" list="${pref}-sug" placeholder="O que é (ex.: ${esc(sugestoesLink(d.tipo)[0])})" aria-label="Nome do link">
+      <input id="${pref}-url" type="url" inputmode="url" placeholder="Cole o link (https://…)" aria-label="Endereço do link">
+      ${pref === 'link-novo' ? `<button class="btn peq" data-acao="adicionar-link" data-id="${d.id}">Adicionar link</button>` : ''}</div>`;
+  }
+  // Lê o link digitado; devolve null se vazio, false se inválido
+  function lerLink(pref, d) {
+    const url = normUrl($(`#${pref}-url`)?.value), rot = ($(`#${pref}-rot`)?.value || '').trim();
+    if (!url) return null;
+    if (!urlValida(url)) { UI.toast('Esse link não parece válido. Cole o endereço completo (https://…).'); return false; }
+    return { id: U.id(), rotulo: rot || sugestoesLink(d.tipo)[0], url, em: new Date().toISOString() };
+  }
   function perguntarEntrega(id) {
     const d = db.demandas.find((x) => x.id === id), atual = d.status === 'Concluída' && d.concluidaEm ? d.concluidaEm.slice(0, 10) : U.hoje();
     UI.modal({ titulo: d.status === 'Concluída' ? 'Alterar data de entrega' : (ehFisico(d.tipo) || vaiRedes(d) === 'Não' ? 'Marcar como entregue' : 'Marcar como concluída'),
-      corpo: `<p><b>${esc(d.titulo)}</b></p><div class="campo"><label for="data-entrega">Entregue em</label><input type="date" id="data-entrega" value="${atual}" max="${U.hoje()}"><small>Se fez em outro dia e só marcou agora, escolha o dia real.</small></div>`,
+      corpo: `<p><b>${esc(d.titulo)}</b></p><div class="campo"><label for="data-entrega">Entregue em</label><input type="date" id="data-entrega" value="${atual}" max="${U.hoje()}"><small>Se fez em outro dia e só marcou agora, escolha o dia real.</small></div>
+        ${d.status === 'Concluída' ? '' : `<div class="campo entrega-link"><label>Link do que foi entregue <small class="mudo">(opcional)</small></label>${(d.links || []).length ? `<small>Já ${d.links.length > 1 ? `há ${d.links.length} links` : 'há 1 link'} nesta demanda: ${d.links.map((l) => esc(l.rotulo)).join(', ')}.</small>` : ''}${formLinkHTML(d, 'link-entrega')}<small>Ex.: o link do formulário, a pasta no Drive com a arte, os PDFs dos certificados. Dá para adicionar mais links depois, na página da demanda.</small></div>`}`,
       rodape: `<span class="espaco"></span><button class="btn prim" data-acao="confirmar-entrega" data-id="${d.id}">Confirmar</button>` });
   }
   function detalheDemanda(d) {
@@ -643,6 +675,7 @@
           <dl class="briefing">${campos.map((f) => { const v = d[f.k]; const vazio = Array.isArray(v) ? !v.length : !v; return `<dt>${esc(f.l)}${f.obrig ? ' *' : ''}</dt><dd class="${vazio && f.obrig ? 'falta' : vazio ? 'mudo' : ''}">${vazio ? (f.obrig ? 'falta' : '—') : valorHTML(f, v, d)}</dd>`; }).join('')}</dl>
         </section>
         <div>
+          <section class="cartao cartao-links"><h3>Links da entrega</h3>${linksHTML(d)}</section>
           <section class="cartao"><h3>O que preciso saber ${falta.length ? `<small class="falta">${falta.length} pendente${falta.length > 1 ? 's' : ''}</small>` : '<small class="ok-txt">completo</small>'}</h3>
             <ul class="checklist auto">${camposDoTipo(d.tipo, d).filter((f) => f.obrig).map((f) => `<li class="${falta.includes(f) || falta.some((x) => x.k === f.k) ? '' : 'feito'}">${esc(f.l)}</li>`).join('')}</ul></section>
           <section class="cartao"><h3>Produção <small>${feitos}/${prod.length}</small></h3>
@@ -1431,7 +1464,7 @@
         }))}` : ''}
         ${(() => { const pm = {}; [...dems, ...ent].forEach((d) => { const m = nomeMin(d); pm[m] = pm[m] || { rec: new Set(), ent: new Set() }; if (dems.includes(d)) pm[m].rec.add(d.id); if (ent.includes(d)) pm[m].ent.add(d.id); });
           return Object.keys(pm).length ? `<h3>Por ministério e sociedade</h3>${tab(['Ministério', 'n:Recebidas', 'n:Entregues'], Object.entries(pm).sort((a, b) => b[1].rec.size + b[1].ent.size - a[1].rec.size - a[1].ent.size).map(([m, v]) => [esc(m), String(v.rec.size), String(v.ent.size)]))}` : ''; })()}
-        ${ent.length ? `<h3>Entregues</h3>${tab(['Entregue em', 'Item', 'Tipo', 'Ministério'], ent.map((d) => [`<span class="nw">${U.fmt(d.concluidaEm)}</span>`, esc(d.titulo) + (d.quantidade ? ` <small class="mudo">(${esc(d.quantidade)})</small>` : '') + (d.avulsa ? ' <small class="mudo">· sem pedido formal</small>' : ''), esc(nomeTipoCurto(d.tipo)), esc(nomeMin(d))]))}` : ''}
+        ${ent.length ? `<h3>Entregues</h3>${tab(['Entregue em', 'Item', 'Tipo', 'Ministério'], ent.map((d) => [`<span class="nw">${U.fmt(d.concluidaEm)}</span>`, esc(d.titulo) + (d.quantidade ? ` <small class="mudo">(${esc(d.quantidade)})</small>` : '') + (d.avulsa ? ' <small class="mudo">· sem pedido formal</small>' : '') + ((d.links || []).length ? `<br><small>${d.links.map((l) => `<a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.rotulo)}</a>`).join(' · ')}</small>` : ''), esc(nomeTipoCurto(d.tipo)), esc(nomeMin(d))]))}` : ''}
         ${and.length ? `<h3>Em andamento</h3>${tab(['Item', 'Ministério', 'Situação', 'Prazo'], and.map((d) => [esc(d.titulo), esc(nomeMin(d)), esc(d.status), `<span class="nw">${d.prazoPublicacao ? U.fmt(d.prazoPublicacao) : '—'}</span>`]))}` : ''}
         ${editavel(k + ':producoes', 'Comentário sobre as demandas e produções do período (opcional).')}
       </section>
@@ -1627,17 +1660,29 @@
         ${UI.campo({ k: 'data', l: 'Entregue em', t: 'date' }, U.hoje())}
         ${UI.campo({ k: 'ministerio', l: 'Para qual ministério', t: 'select', opcoes: db.config.ministerios })}
         ${UI.campo({ k: 'quantidade', l: 'Quantidade (se houver)', ph: 'Ex.: 3 artes, 50 unidades' })}
+        ${UI.campo({ k: 'link', l: 'Link do que foi feito (opcional)', t: 'url', ph: 'Ex.: pasta no Drive', classe: 'larg' })}
         ${UI.campo({ k: 'obs', l: 'Observação', t: 'area', rows: 2, classe: 'larg' })}
       </form>`, rodape: '<span class="espaco"></span><button class="btn prim" data-acao="salvar-avulsa">Registrar</button>' }); },
     'salvar-avulsa': () => {
       const f = $('#form-avulsa'), o = Object.fromEntries(new FormData(f));
       if (!o.titulo.trim()) return UI.toast('Diga o que foi feito.');
+      const url = normUrl(o.link); if (url && !urlValida(url)) return UI.toast('Esse link não parece válido. Cole o endereço completo (https://…).');
       const quando = (o.data || U.hoje()) + 'T12:00:00';
-      db.demandas.push({ id: U.id(), criadoEm: quando, concluidaEm: quando, status: 'Concluída', avulsa: true, check: {}, titulo: o.titulo.trim(), tipo: o.tipo, ministerio: o.ministerio, quantidade: o.quantidade, obs: o.obs, solicitante: '—' });
+      db.demandas.push({ id: U.id(), criadoEm: quando, concluidaEm: quando, status: 'Concluída', avulsa: true, check: {}, titulo: o.titulo.trim(), tipo: o.tipo, ministerio: o.ministerio, quantidade: o.quantidade, obs: o.obs, solicitante: '—', ...(url ? { links: [{ id: U.id(), rotulo: sugestoesLink(o.tipo)[0], url, em: new Date().toISOString() }] } : {}) });
       salvar(`Registro: ${o.titulo}`); UI.fechar(); UI.toast('Registrado. Vai aparecer no relatório do Conselho.'); render();
     },
     'briefing-whats': () => UI.modal({ titulo: 'Formulário para WhatsApp', largura: 'larga', corpo: `<div class="barra"><select id="tipo-whats">${tiposAtivos().map(([k, t]) => `<option value="${k}">${esc(t.nome)}</option>`).join('')}</select></div><pre class="whats" id="prev-whats">${esc(textoWhats('evento'))}</pre>`, rodape: '<span class="espaco"></span><button class="btn prim" data-acao="copiar-whats">Copiar</button>' }),
     'copiar-whats': () => U.copiar($('#prev-whats').textContent),
+    'adicionar-link': (el) => {
+      const d = db.demandas.find((x) => x.id === el.dataset.id), l = lerLink('link-novo', d);
+      if (l === null) return UI.toast('Cole o link primeiro.'); if (!l) return;
+      d.links = [...(d.links || []), l]; salvar(`Link na demanda: ${d.titulo}`); UI.toast('Link guardado.'); render();
+    },
+    'remover-link': (el) => {
+      const d = db.demandas.find((x) => x.id === el.dataset.id), l = (d.links || []).find((x) => x.id === el.dataset.l);
+      if (!l || !confirm(`Remover o link "${l.rotulo}"?`)) return;
+      d.links = d.links.filter((x) => x.id !== l.id); salvar(`Remove link: ${d.titulo}`); render();
+    },
     'concluir-demanda': (el) => perguntarEntrega(el.dataset.id),
     'data-entrega': (el) => perguntarEntrega(el.dataset.id),
     'confirmar-entrega': (el) => {
@@ -1645,6 +1690,7 @@
       if (!data) return UI.toast('Escolha a data.');
       if (data > U.hoje()) return UI.toast('A data de entrega não pode ser no futuro.');
       const nova = d.status !== 'Concluída';
+      if (nova) { const l = lerLink('link-entrega', d); if (l === false) return; if (l) d.links = [...(d.links || []), l]; }
       d.status = 'Concluída'; d.concluidaEm = data === U.hoje() ? new Date().toISOString() : data + 'T12:00:00';
       salvar(`${nova ? 'Demanda concluída' : 'Data de entrega'}: ${d.titulo}`); UI.fechar(); UI.toast(nova ? `Demanda concluída em ${U.fmt(data)}.` : `Data de entrega alterada para ${U.fmt(data)}.`); render();
     },
