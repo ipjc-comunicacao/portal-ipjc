@@ -9,7 +9,7 @@
   const STATUS_POST = ['Ideia', 'Em produção', 'Pronto', 'Agendado', 'Publicado', 'Cancelado'];
   const STATUS_DEM = ['Nova', 'Aguardando informações', 'Em produção', 'Concluída', 'Cancelada'];
   const ABERTAS = ['Nova', 'Aguardando informações', 'Em produção'];
-  const VERSAO = '22/12/2026 · boletim mensal';
+  const VERSAO = '22/12/2026 · links no relatório';
 
   const TIPOS = {
     evento: { nome: 'Divulgação de evento / programação', prod: ['Arte de divulgação (feed)', 'Versão para stories', 'Lembrete na véspera ou no dia', 'Combinar cobertura do evento'] },
@@ -1504,12 +1504,12 @@
         ${dems.length ? `<h3>Recebidas no período</h3>${tab(['Pedido em', 'Demanda', 'Ministério', 'Situação'], [...dems].sort((a, b) => pedidoEm(a).localeCompare(pedidoEm(b))).map((d) => {
           const resumo = [nomeTipoCurto(d.tipo), (d.objetivo || d.textoBase || '').replace(/\s+/g, ' ').trim(), d.prazoPublicacao ? `${rotuloPrazo(d).toLowerCase()} ${U.fmt(d.prazoPublicacao)}` : '', foraDoPrazo(d) ? 'pedida fora do prazo mínimo' : ''].filter(Boolean);
           const curto = (t) => (t.length > 140 ? t.slice(0, 137).replace(/\s\S*$/, '') + '…' : t);
-          return [`<span class="nw">${U.fmt(pedidoEm(d))}</span>`, `<b>${esc(d.titulo)}</b><br><small class="mudo">${resumo.map((t) => esc(curto(t))).join(' · ')}</small>`, esc(nomeMin(d)), esc(d.status === 'Concluída' ? `Entregue ${U.fmt(d.concluidaEm)}` : d.status)];
+          return [`<span class="nw">${U.fmt(pedidoEm(d))}</span>`, `<b>${esc(d.titulo)}</b><br><small class="mudo">${resumo.map((t) => esc(curto(t))).join(' · ')}</small>` + linksRel(d), esc(nomeMin(d)), esc(d.status === 'Concluída' ? `Entregue ${U.fmt(d.concluidaEm)}` : d.status)];
         }))}` : ''}
         ${(() => { const pm = {}; [...dems, ...ent].forEach((d) => { const m = nomeMin(d); pm[m] = pm[m] || { rec: new Set(), ent: new Set() }; if (dems.includes(d)) pm[m].rec.add(d.id); if (ent.includes(d)) pm[m].ent.add(d.id); });
           return Object.keys(pm).length ? `<h3>Por ministério e sociedade</h3>${tab(['Ministério', 'n:Recebidas', 'n:Entregues'], Object.entries(pm).sort((a, b) => b[1].rec.size + b[1].ent.size - a[1].rec.size - a[1].ent.size).map(([m, v]) => [esc(m), String(v.rec.size), String(v.ent.size)]))}` : ''; })()}
-        ${ent.length ? `<h3>Entregues</h3>${tab(['Entregue em', 'Item', 'Tipo', 'Ministério'], ent.map((d) => [`<span class="nw">${U.fmt(d.concluidaEm)}</span>`, esc(d.titulo) + (d.quantidade ? ` <small class="mudo">(${esc(d.quantidade)})</small>` : '') + (d.avulsa ? ' <small class="mudo">· sem pedido formal</small>' : '') + ((d.links || []).length ? `<br><small>${d.links.map((l) => `<a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.rotulo)}</a>`).join(' · ')}</small>` : ''), esc(nomeTipoCurto(d.tipo)), esc(nomeMin(d))]))}` : ''}
-        ${and.length ? `<h3>Em andamento</h3>${tab(['Item', 'Ministério', 'Situação', 'Prazo'], and.map((d) => [esc(d.titulo), esc(nomeMin(d)), esc(d.status), `<span class="nw">${d.prazoPublicacao ? U.fmt(d.prazoPublicacao) : '—'}</span>`]))}` : ''}
+        ${ent.length ? `<h3>Entregues</h3>${tab(['Entregue em', 'Item', 'Tipo', 'Ministério'], ent.map((d) => [`<span class="nw">${U.fmt(d.concluidaEm)}</span>`, esc(d.titulo) + (d.quantidade ? ` <small class="mudo">(${esc(d.quantidade)})</small>` : '') + (d.avulsa ? ' <small class="mudo">· sem pedido formal</small>' : '') + linksRel(d), esc(nomeTipoCurto(d.tipo)), esc(nomeMin(d))]))}` : ''}
+        ${and.length ? `<h3>Em andamento</h3>${tab(['Item', 'Ministério', 'Situação', 'Prazo'], and.map((d) => [esc(d.titulo) + linksRel(d), esc(nomeMin(d)), esc(d.status), `<span class="nw">${d.prazoPublicacao ? U.fmt(d.prazoPublicacao) : '—'}</span>`]))}` : ''}
         ${editavel(k + ':producoes', 'Comentário sobre as demandas e produções do período (opcional).')}
       </section>
 
@@ -1524,6 +1524,18 @@
         return tab(['Data', 'Publicação', 'Linha', 'Redes', 'Formato', 'n:Alcance', 'n:Interações'], lin) + (comRes.length ? `<p class="media-rel"><b>Média por publicação</b> (${comRes.length} com resultados importados): alcance ${med(alcanceDe)} e ${med(engaj)} interações.</p>` : '') + '<p class="mudo nota">Clique no título para abrir a publicação. Alcance usa o número de visualizações quando o alcance não existe (vídeos e episódios).</p>';
       })() : '<p class="mudo">Nenhuma publicação registrada.</p>'}</section>`;
   }
+  // Links da entrega no relatório: clicáveis na tela, com o endereço no texto copiado e no papel
+  function linksRel(d) {
+    const ls = (d.links || []).filter((l) => l && l.url);
+    return ls.length ? `<br><small class="links-rel">Links: ${ls.map((l) => `<a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.rotulo || 'Link')}</a>`).join(' · ')}</small>` : '';
+  }
+  function textoCelula(c) {
+    if (!c.querySelector('.links-rel a')) return c.textContent.trim();
+    const k = c.cloneNode(true);
+    k.querySelectorAll('.links-rel').forEach((sm) => { sm.textContent = ' — Links: ' + [...sm.querySelectorAll('a')].map((a) => `${a.textContent.trim()}: ${a.getAttribute('href')}`).join(' · '); });
+    k.querySelectorAll('br').forEach((b) => b.replaceWith(' '));
+    return k.textContent.replace(/\s+/g, ' ').trim();
+  }
   function textoRelatorio() {
     const el = $('#relatorio'); if (!el) return '';
     const linhas = [];
@@ -1533,7 +1545,7 @@
       else if (n.matches('h1')) linhas.push(`*${n.textContent.trim()}*`);
       else if (n.matches('h2')) linhas.push(`\n*${n.textContent.trim()}*`);
       else if (n.matches('h3')) linhas.push(`_${n.textContent.trim()}_`);
-      else if (n.matches('tr')) { if (n.closest('thead')) return; linhas.push('- ' + [...n.children].map((c) => c.textContent.trim()).filter(Boolean).join(' | ')); }
+      else if (n.matches('tr')) { if (n.closest('thead')) return; linhas.push('- ' + [...n.children].map(textoCelula).filter(Boolean).join(' | ')); }
       else if (n.textContent.trim() && !n.closest('.kpi')) linhas.push(n.textContent.trim());
     });
     return linhas.join('\n');

@@ -506,3 +506,9 @@ button.rot-d:hover { border-color: var(--azul-claro); }
 .avisos-lista select { width: auto; font-size: .85em; padding: .2rem .4rem; }
 .agenda-bol { max-height: 22rem; overflow: auto; margin-bottom: .6rem; }
 .bol-prox { margin: 1rem 0 0; border-top: 1px solid var(--linha); padding-top: .8rem; }
+
+/* Links da entrega no relatório */
+.links-rel { color: var(--profundo); }
+@media print {
+  .links-rel a::after { content: " (" attr(href) ")"; font-size: 8pt; color: #555; word-break: break-all; }
+}
