@@ -1,6 +1,6 @@
 // Service worker: guarda o portal para abrir rápido e funcionar sem internet.
 // Estratégia "rede primeiro": sempre tenta a versão mais nova; se estiver offline, usa a cópia guardada.
-const CACHE = 'ipjc-portal-v8';
+const CACHE = 'ipjc-portal-v9';
 const BASE = ['./', './index.html', './manifest.webmanifest', './assets/style.css', './assets/core.js', './assets/datas.js', './assets/ui.js', './assets/app.js',
   './assets/logo.svg', './assets/logo-branco.svg', './assets/simbolo.svg', './data/db-inicial.js', './icones/icone-192.png'];
 

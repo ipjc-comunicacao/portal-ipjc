@@ -417,3 +417,16 @@ body.com-modal { overflow: hidden; }
   .nav-ano h2 { font-size: 1.15rem; }
 }
 .datas-barra + .cat-filtro { margin: -.2rem 0 .6rem; }
+
+/* ===== Formulário de demandas em seções ===== */
+.form-dem { max-width: 1040px; padding: 1.4rem 1.8rem; }
+.grupo-dem { border: 0; margin: 0 0 1.4rem; padding: 0 0 1.4rem; border-bottom: 1px solid var(--linha); min-width: 0; }
+.grupo-dem:last-of-type { border-bottom: 0; margin-bottom: 0; padding-bottom: 0; }
+.grupo-dem legend { display: flex; align-items: center; gap: .55rem; font-weight: 600; font-size: 1.02rem; color: var(--noite); padding: 0; margin-bottom: .9rem; }
+.grupo-dem legend span { display: inline-grid; place-items: center; width: 1.6rem; height: 1.6rem; border-radius: 50%; background: var(--creme); color: var(--petroleo); font-size: .82rem; }
+.grade-dem { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .9rem 1.2rem; }
+.grade-dem .larg-meia { grid-column: span 2; }
+.grade-dem .campo small { font-size: .78rem; line-height: 1.35; }
+.form-dem .acoes-form { border-top: 1px solid var(--linha); padding-top: 1rem; margin-top: .4rem; }
+@media (max-width: 1100px) { .grade-dem { grid-template-columns: repeat(2, minmax(0, 1fr)); } .grade-dem .larg-meia { grid-column: 1 / -1; } }
+@media (max-width: 860px) { .form-dem { padding: 1rem; } .grade-dem { grid-template-columns: 1fr; } }
