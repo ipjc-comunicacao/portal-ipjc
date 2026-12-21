@@ -60,7 +60,12 @@
     });
     if (!r.ok) {
       const t = await r.text();
-      const e = new Error(`GitHub respondeu ${r.status}: ${t.slice(0, 200)}`); e.status = r.status; throw e;
+      const motivo = r.status === 401 ? 'o token do GitHub expirou ou foi apagado. Crie um token novo e cole em Configurações › GitHub'
+        : r.status === 403 ? 'o token não tem permissão para gravar (Contents: read and write) ou o GitHub limitou o acesso por alguns minutos'
+        : r.status === 404 ? 'o token não enxerga o repositório portal-ipjc (confira se ele dá acesso a este repositório)'
+        : r.status === 409 || r.status === 422 ? 'o arquivo no GitHub mudou ao mesmo tempo (tente salvar de novo)'
+        : `GitHub respondeu ${r.status}: ${t.slice(0, 120)}`;
+      const e = new Error(motivo); e.status = r.status; throw e;
     }
     return r.json();
   }

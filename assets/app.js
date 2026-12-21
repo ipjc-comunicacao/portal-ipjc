@@ -9,7 +9,7 @@
   const STATUS_POST = ['Ideia', 'Em produção', 'Pronto', 'Agendado', 'Publicado', 'Cancelado'];
   const STATUS_DEM = ['Nova', 'Aguardando informações', 'Em produção', 'Concluída', 'Cancelada'];
   const ABERTAS = ['Nova', 'Aguardando informações', 'Em produção'];
-  const VERSAO = '16/12/2026 · prazo "Entregar até"';
+  const VERSAO = '21/12/2026 · avisos claros de sincronização';
 
   const TIPOS = {
     evento: { nome: 'Divulgação de evento / programação', prod: ['Arte de divulgação (feed)', 'Versão para stories', 'Lembrete na véspera ou no dia', 'Combinar cobertura do evento'] },
@@ -1520,7 +1520,7 @@
     'limpar-checks': () => $$('.checklist input').forEach((i) => (i.checked = false)),
     'testar-gh': async () => {
       const c = UI.lerForm($('#form-gh'), [{ k: 'owner' }, { k: 'repo' }, { k: 'branch' }, { k: 'token' }]);
-      try { const r = await fetch(`https://api.github.com/repos/${c.owner}/${c.repo}`, { headers: { Authorization: `Bearer ${c.token}` } }); const j = await r.json(); if (!r.ok) throw new Error(j.message); UI.toast(j.permissions?.push ? 'Conexão OK, com permissão de escrita.' : 'Repositório encontrado, mas o token não tem permissão de escrita.'); }
+      try { const r = await fetch(`https://api.github.com/repos/${c.owner}/${c.repo}`, { headers: { Authorization: `Bearer ${c.token}` } }); const j = await r.json(); if (!r.ok) throw new Error(r.status === 401 ? 'o token expirou ou foi apagado. Crie um token novo no GitHub e cole aqui.' : r.status === 404 ? 'o token não enxerga este repositório.' : j.message); UI.toast(j.permissions?.push ? 'Conexão OK, com permissão de escrita.' : 'Repositório encontrado, mas o token não tem permissão de escrita.'); }
       catch (e) { alert('Não consegui acessar: ' + e.message); }
     },
     'salvar-gh': async () => { Object.assign(Store.cfg, UI.lerForm($('#form-gh'), [{ k: 'owner' }, { k: 'repo' }, { k: 'branch' }, { k: 'token' }])); await Store.salvarConfig(); await Store.salvar('Sincroniza dados'); render(); },
