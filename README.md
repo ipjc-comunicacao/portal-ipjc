@@ -1,5 +1,7 @@
 # Portal de Comunicação · IPJC
 
+**Endereço do portal:** https://ipjc-comunicacao.github.io/portal-ipjc/
+
 Portal pessoal para planejar e acompanhar as redes sociais da Igreja Presbiteriana em Jardim Camburi (Instagram, Facebook, YouTube e Spotify).
 
 ## O que tem
