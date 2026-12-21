@@ -9,7 +9,7 @@
   const STATUS_POST = ['Ideia', 'Em produção', 'Pronto', 'Agendado', 'Publicado', 'Cancelado'];
   const STATUS_DEM = ['Nova', 'Aguardando informações', 'Em produção', 'Concluída', 'Cancelada'];
   const ABERTAS = ['Nova', 'Aguardando informações', 'Em produção'];
-  const VERSAO = '22/12/2026 · links da entrega';
+  const VERSAO = '22/12/2026 · boletim mensal';
 
   const TIPOS = {
     evento: { nome: 'Divulgação de evento / programação', prod: ['Arte de divulgação (feed)', 'Versão para stories', 'Lembrete na véspera ou no dia', 'Combinar cobertura do evento'] },
@@ -24,6 +24,7 @@
     impresso: { nome: 'Material impresso (banner, faixa, cartaz, flyer)', fisico: true, prod: ['Medidas, quantidade e local de uso confirmados', 'Arte criada no tamanho final (sangria e margem de segurança)', 'Arquivo fechado para a gráfica (PDF, CMYK, 300 dpi)', 'Orçamento aprovado', 'Prova aprovada pelo solicitante', 'Enviado para a gráfica', 'Material entregue ou retirado'] },
     lembranca: { nome: 'Lembrança / brinde', fisico: true, prod: ['Quantidade e público confirmados', 'Orçamento aprovado', 'Arte da tag, etiqueta ou cartão criada', 'Pedido feito ao fornecedor (ou impressão)', 'Montagem e embalagem', 'Entregue ao ministério'] },
     certificado: { nome: 'Certificados', fisico: true, prod: ['Dados de cada pessoa conferidos (nome completo, pais, data e pastor)', 'Modelo e local certos (sede ou congregação)', 'Texto ajustado para cada pessoa (recebido / recebida)', 'Um certificado por pessoa gerado', 'Assinaturas do presidente e do secretário do Conselho', 'Impressos ou enviados em PDF'] },
+    boletim: { nome: 'Boletim mensal', fisico: true, prod: ['Devocional do pastor recebido', 'Avisos de todos os ministérios recebidos', 'Agenda do mês conferida com a programação', 'Diagramação no modelo do boletim', 'Revisão (datas, horários, nomes)', 'Aprovado pelo pastor', 'Impresso ou PDF enviado nos grupos'] },
     apresentacao: { nome: 'Slides / telão (avisos, cultos, eventos)', fisico: true, prod: ['Conteúdo recebido', 'Slides no modelo da IPJC (16:9)', 'Arquivo enviado à equipe de projeção'] },
     arte: { nome: 'Arte avulsa / outro', prod: ['Peça criada'] },
   };
@@ -56,8 +57,13 @@
     { k: 'ministerioOutro', l: 'Se "Outros", qual?', tipos: [], g: 'pedido' },
     // 2. Descrição
     { k: 'objetivo', l: 'Descrição da demanda', t: 'area', rows: 4, obrig: true, ph: 'O que precisa ser feito, para quê e para quem. Ex.: arte de divulgação para que os homens se inscrevam no retiro até 20/02.', g: 'descricao', larg: true },
-    { k: 'publico', l: 'Público', ph: 'Ex.: toda a igreja, adolescentes, visitantes', g: 'descricao' },
+    { k: 'publico', l: 'Público', ph: 'Ex.: toda a igreja, adolescentes, visitantes', se: (v, tipo) => tipo !== 'boletim', g: 'descricao' },
     // 3. Detalhes do tipo
+    { k: 'edicao', l: 'Edição (mês do boletim)', t: 'month', tipos: ['boletim'], obrig: ['boletim'], g: 'detalhes' },
+    { k: 'devocional', l: 'Devocional do pastor', t: 'select', opcoes: ['Aguardando', 'Recebido'], tipos: ['boletim'], g: 'detalhes' },
+    { k: 'prazoAvisos', l: 'Prazo para os ministérios mandarem os avisos', t: 'date', tipos: ['boletim'], g: 'detalhes' },
+    { k: 'boletimFormato', l: 'Impresso ou PDF?', t: 'select', opcoes: ['Impresso', 'PDF (WhatsApp)', 'Impresso e PDF'], tipos: ['boletim'], g: 'detalhes' },
+    { k: 'ministeriosAvisos', l: 'De quais ministérios cobrar avisos', t: 'multi', opcoes: () => ministeriosBoletim(), tipos: ['boletim'], g: 'detalhes', larg: true },
     { k: 'certModelo', l: 'Modelo do certificado', t: 'select', opcoes: MODELOS_CERT, tipos: ['certificado'], obrig: ['certificado'], g: 'detalhes' },
     { k: 'certLocal', l: 'Onde foi celebrado', t: 'select', opcoes: LOCAIS_CERT, tipos: ['certificado'], obrig: ['certificado'], se: sacramental, g: 'detalhes' },
     { k: 'finalidade', l: 'Para que é o formulário?', t: 'select', opcoes: FINALIDADES_FORM, tipos: ['formulario'], obrig: ['formulario'], g: 'detalhes' },
@@ -79,7 +85,7 @@
     { k: 'pessoas', l: 'Pessoas', lSe: (v) => (v.certModelo === 'Batismo infantil' ? 'Crianças batizadas' : 'Pessoas'), t: 'pessoas', tipos: ['certificado'], obrigSe: (v) => !v.listaNomes, g: 'detalhes', larg: true, whats: 'nome completo e gênero de cada pessoa (no batismo infantil, também os nomes do pai e da mãe)' },
     { k: 'listaNomes', l: 'Se forem muitas pessoas: onde está a lista?', tipos: ['certificado'], ph: 'Ex.: planilha enviada pelo WhatsApp', g: 'detalhes' },
     { k: 'tamanho', l: 'Tamanho / formato', tipos: ['impresso', 'lembranca', 'certificado'], se: (v, tipo) => tipo !== 'certificado' || certOutro(v), obrig: ['impresso'], ph: 'Ex.: banner 1,20 × 0,90 m; flyer A5', g: 'detalhes' },
-    { k: 'quantidade', l: 'Quantidade', tipos: ['impresso', 'lembranca'], obrig: ['impresso', 'lembranca'], g: 'detalhes' },
+    { k: 'quantidade', l: 'Quantidade', lTipo: { boletim: 'Quantidade impressa' }, tipos: ['impresso', 'lembranca', 'boletim'], obrig: ['impresso', 'lembranca'], g: 'detalhes' },
     { k: 'certEntrega', l: 'Impresso ou PDF?', t: 'select', opcoes: ['Impresso', 'PDF', 'Impresso e PDF'], tipos: ['certificado'], g: 'detalhes' },
     { k: 'material', l: 'Material / acabamento', tipos: ['impresso', 'lembranca'], ph: 'Ex.: lona com ilhós, papel couché 150 g', g: 'detalhes' },
     { k: 'localUso', l: 'Onde será usado / instalado', tipos: ['impresso', 'apresentacao'], g: 'detalhes' },
@@ -89,13 +95,13 @@
     { k: 'vaiParaRedes', l: 'Precisa ir para as redes?', t: 'select', opcoes: ['Sim', 'Não'], obrig: true, tipos: TIPOS_DIGITAIS, g: 'entrega' },
     { k: 'prazoPublicacao', l: 'Entregar até', lFisico: 'Entregar até', t: 'date', obrig: true, g: 'entrega' },
     { k: 'ondeDivulgar', l: 'Onde o link vai ser divulgado', t: 'multi', opcoes: ['Redes sociais', 'WhatsApp da igreja', 'Avisos no culto', 'Site'], tipos: ['formulario'], g: 'entrega', larg: true },
-    { k: 'divulgarRedes', l: 'Também divulgar nas redes?', t: 'select', opcoes: ['Não', 'Sim'], tipos: ['impresso', 'lembranca', 'apresentacao', 'certificado'], g: 'entrega' },
+    { k: 'divulgarRedes', l: 'Também divulgar nas redes?', t: 'select', opcoes: ['Não', 'Sim'], tipos: ['impresso', 'lembranca', 'apresentacao', 'certificado', 'boletim'], g: 'entrega' },
     { k: 'redes', l: 'Onde publicar', t: 'multi', opcoes: () => db.config.redes.filter((r) => !ehRedeExterna(r)), tipos: TIPOS_DIGITAIS, g: 'entrega', larg: true },
     { k: 'formatos', l: 'Formatos', t: 'multi', opcoes: () => db.config.formatos.filter((r) => !ehRedeExterna(r)), tipos: TIPOS_DIGITAIS, g: 'entrega', larg: true },
     // 5. Conteúdo da peça
-    { k: 'textoBase', l: 'Informações que devem aparecer / texto-base', lTipo: { formulario: 'Texto de apresentação do formulário', certificado: 'Algo diferente no texto do certificado?' }, t: 'area', rows: 3, g: 'conteudo', larg: true },
+    { k: 'textoBase', l: 'Informações que devem aparecer / texto-base', lTipo: { formulario: 'Texto de apresentação do formulário', certificado: 'Algo diferente no texto do certificado?', boletim: 'Outras informações para o boletim' }, t: 'area', rows: 3, g: 'conteudo', larg: true },
     { k: 'versiculo', l: 'Versículo (com referência)', ph: 'Ex.: Romanos 12.2', se: (v, tipo) => tipo !== 'formulario', g: 'conteudo' },
-    { k: 'autorizacaoImagem', l: 'Aparecem pessoas? Autorização de uso de imagem', t: 'select', opcoes: ['Não aparecem pessoas', 'Sim, autorização confirmada', 'Pendente'], obrig: ['cobertura'], se: (v, tipo) => !['formulario', 'certificado'].includes(tipo), g: 'conteudo' },
+    { k: 'autorizacaoImagem', l: 'Aparecem pessoas? Autorização de uso de imagem', t: 'select', opcoes: ['Não aparecem pessoas', 'Sim, autorização confirmada', 'Pendente'], obrig: ['cobertura'], se: (v, tipo) => !['formulario', 'certificado', 'boletim'].includes(tipo), g: 'conteudo' },
     { k: 'contato_publico', l: 'Contato para dúvidas que pode aparecer no post', tipos: ['evento', 'campanha', 'formulario'], g: 'conteudo' },
     { k: 'materiais', l: 'Materiais: fotos, logos, vídeos (onde estão?)', t: 'area', rows: 2, se: (v, tipo) => tipo !== 'certificado', g: 'conteudo', larg: true },
     { k: 'obs', l: 'Observações', t: 'area', rows: 2, g: 'conteudo', larg: true },
@@ -124,6 +130,7 @@
     if (f.t === 'pessoas') return (v || []).map((p, i) => `${i + 1}. ${textoPessoa(p)}`).join('\n');
     if (Array.isArray(v)) return v.join(', ');
     if (f.t === 'date') return U.fmt(v, { ano: true });
+    if (f.t === 'month') return U.nomeMesCap(v);
     if (f.k === 'ministerio') return nomeMin(d);
     return v;
   }
@@ -214,7 +221,7 @@
       eventos: db.eventos, temas: db.temas, rotinas: db.rotinas || [], datasCustom: db.datasCustom, datasOcultas: db.datasOcultas, datasNotas: db.datasNotas || {},
       eventosComDemanda: [...new Set(db.demandas.filter((d) => d.eventoId && d.status !== 'Cancelada').map((d) => d.eventoId))],
       posts: db.posts.filter((p) => p.status !== 'Cancelado').map((p) => pega(p, ['id', 'titulo', 'data', 'hora', 'redes', 'formato', 'status', 'linha', 'legenda', 'link', 'demandaId', 'eventoId', 'dataComemorativa'])),
-      demandas: db.demandas.filter((d) => ABERTAS.includes(d.status) || (d.status === 'Concluída' && (d.concluidaEm || '') >= U.addDias(U.hoje(), -120))).map((d) => pega(d, ['id', 'titulo', 'tipo', 'ministerio', 'ministerioOutro', 'solicitante', 'status', 'prazoPublicacao', 'solicitadoEm', 'criadoEm', 'objetivo', 'publico', 'vaiParaRedes', 'redes', 'formatos', 'textoBase', 'versiculo', 'tamanho', 'quantidade', 'material', 'localUso', 'links', 'concluidaEm', 'perguntas', 'respostasPara', 'finalidade', 'vagas', 'ondeDivulgar', 'certModelo', 'certLocal', 'certEntrega', 'oficiante', 'pessoas', 'listaNomes', 'cargaHoraria', 'assinaturas', 'dataEvento', 'horaEvento', 'local', 'eventoId', 'check'])),
+      demandas: db.demandas.filter((d) => ABERTAS.includes(d.status) || (d.status === 'Concluída' && (d.concluidaEm || '') >= U.addDias(U.hoje(), -120))).map((d) => pega(d, ['id', 'titulo', 'tipo', 'ministerio', 'ministerioOutro', 'solicitante', 'status', 'prazoPublicacao', 'solicitadoEm', 'criadoEm', 'objetivo', 'publico', 'vaiParaRedes', 'redes', 'formatos', 'textoBase', 'versiculo', 'tamanho', 'quantidade', 'material', 'localUso', 'links', 'concluidaEm', 'edicao', 'devocional', 'prazoAvisos', 'boletimFormato', 'ministeriosAvisos', 'avisos', 'perguntas', 'respostasPara', 'finalidade', 'vagas', 'ondeDivulgar', 'certModelo', 'certLocal', 'certEntrega', 'oficiante', 'pessoas', 'listaNomes', 'cargaHoraria', 'assinaturas', 'dataEvento', 'horaEvento', 'local', 'eventoId', 'check'])),
     };
   }
   let ultimaVisao = null;
@@ -238,10 +245,11 @@
       ${linha('Link', links.map((u) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(u.replace(/^https?:\/\/(www\.)?/, '').slice(0, 50))}</a>`).join('<br>'))}</div>` });
   }
   function detalheLeitor(d) {
-    const campos = camposDoTipo(d.tipo, d).filter((f) => !['titulo', 'ministerioOutro', 'contato'].includes(f.k) && d[f.k] && (!Array.isArray(d[f.k]) || d[f.k].length));
+    const campos = camposDoTipo(d.tipo, d).filter((f) => !['titulo', 'ministerioOutro', 'contato', 'ministeriosAvisos'].includes(f.k) && d[f.k] && (!Array.isArray(d[f.k]) || d[f.k].length));
     const prod = checklistProducao(d.tipo, d), feitos = prod.filter((x) => d.check?.[x]).length;
     const posts = db.posts.filter((p) => p.demandaId === d.id);
     return `<div class="barra"><a class="btn" href="#demandas">‹ Demandas</a></div>
+      ${d.tipo === 'boletim' ? boletimHTML(d, false) : ''}
       <div class="grade-2 larga-esq"><section class="cartao">
         <div class="cd-topo">${UI.chip(d.status, UI.statusClasse(d.status))}<span class="tipo">${esc(TIPOS[d.tipo]?.nome || d.tipo)}</span></div>
         <h2>${esc(d.titulo)}</h2><p class="mudo">${esc(nomeMin(d))} · pedido por ${esc(d.solicitante || '—')} em ${U.fmt(pedidoEm(d), { ano: true })}</p>
@@ -549,7 +557,7 @@
 
   function formDemanda(d, pre = {}) {
     const tipo = d?.tipo || pre.tipo || 'evento';
-    const v = d ? { ...d, solicitadoEm: pedidoEm(d) } : { status: 'Nova', tipo, redes: ['Instagram', 'Facebook'], criadoEm: new Date().toISOString(), solicitadoEm: U.hoje(), ministerio: '', ...pre };
+    const v = d ? { ...d, solicitadoEm: pedidoEm(d) } : { status: 'Nova', tipo, redes: ['Instagram', 'Facebook'], criadoEm: new Date().toISOString(), solicitadoEm: U.hoje(), ministerio: '', ...padraoBoletim(), ...pre };
     return `
       <form id="form-dem" class="cartao form-dem" data-id="${esc(d?.id || '')}" data-evento="${esc(v.eventoId || '')}">
         <div id="campos-dem">${camposDemHTML(tipo, v, !!d)}</div>
@@ -598,7 +606,7 @@
     return o;
   }
   function redesenharDem(muda = (v) => v) {
-    const f = $('#form-dem'), v = muda(lerDem(f));
+    const f = $('#form-dem'), v = muda({ ...padraoBoletim(), ...lerDem(f) });
     $('#campos-dem').innerHTML = camposDemHTML(v.tipo, v);
   }
   function salvarDemanda() {
@@ -606,6 +614,7 @@
     const o = lerDem(f);
     if (o.pessoas) o.pessoas = o.pessoas.filter((p) => p.nome);
     if (!f.status) delete o.status;
+    if (!o.titulo && o.tipo === 'boletim' && o.edicao) o.titulo = 'Boletim de ' + U.nomeMes(o.edicao);
     if (!o.titulo) { UI.toast('Dê um título à demanda.'); return; }
     let d = db.demandas.find((x) => x.id === f.dataset.id);
     if (!d) { d = { id: U.id(), criadoEm: new Date().toISOString(), check: {}, eventoId: f.dataset.evento || '' }; db.demandas.push(d); o.status = o.status || 'Nova'; }
@@ -617,6 +626,40 @@
     salvar(`Demanda: ${d.titulo}`);
     location.hash = '#demandas/' + d.id;
   }
+  // ===== Boletim mensal =====
+  const ministeriosBoletim = () => db.config.ministerios.filter((m) => !['Outros', 'Igreja (geral)'].includes(m));
+  const ST_AVISO = ['Pendente', 'Recebido', 'Sem avisos'];
+  const padraoBoletim = () => ({ ministeriosAvisos: ministeriosBoletim(), edicao: U.mesSeguinte(U.hoje().slice(0, 7)), devocional: 'Aguardando' });
+  const mesSeguinteDe = (ym) => U.mesSeguinte(ym);
+  function agendaBoletim(ym) {
+    return db.eventos.filter((e) => e.tipo !== 'rotina' && e.tipo !== 'particular' && e.data.startsWith(ym)).sort((a, b) => (a.data + (a.hora || '')).localeCompare(b.data + (b.hora || '')));
+  }
+  const textoAgenda = (ym) => agendaBoletim(ym).map((e) => `${U.fmt(e.data)}${e.fim ? ' a ' + U.fmt(e.fim) : ''} (${U.diaSemana(e.data)})${e.hora ? ' – ' + e.hora : ''} – ${e.titulo}${e.ministerio && e.ministerio !== 'Igreja (geral)' ? ` (${e.ministerio})` : ''}`).join('\n');
+  const textoPedirAviso = (d, min) => `Olá! A paz do Senhor! Estou montando o *boletim de ${d.edicao ? U.nomeMes(d.edicao).replace(/ de \d{4}/, '') : 'mês'}* da IPJC.${min ? ` Tem algum aviso de *${min}* para entrar?` : ' Algum ministério tem aviso para entrar?'} Se tiver, me manda${d.prazoAvisos ? ` até *${U.fmt(d.prazoAvisos)}*` : ''} com data, horário, local e o texto do aviso. Se não tiver, me avisa também, por favor. Obrigada!`;
+  function boletimHTML(d, editavel = !leitor) {
+    const mins = d.ministeriosAvisos?.length ? d.ministeriosAvisos : [], av = d.avisos || {};
+    const st = (m) => av[m]?.status || 'Pendente', respondidos = mins.filter((m) => st(m) !== 'Pendente').length;
+    const agenda = d.edicao ? agendaBoletim(d.edicao) : [];
+    return `<section class="cartao boletim">
+      <div class="bol-topo"><h3>Boletim de ${d.edicao ? esc(U.nomeMes(d.edicao)) : '(escolha o mês em Editar)'}</h3>
+        <div class="bol-dev ${d.devocional === 'Recebido' ? 'ok' : ''}">Devocional do pastor: <b>${esc(d.devocional || 'Aguardando')}</b>${editavel ? ` <button class="btn peq" data-acao="devocional-recebido" data-id="${d.id}">${d.devocional === 'Recebido' ? 'Desmarcar' : 'Marcar como recebido'}</button>` : ''}</div></div>
+      <div class="grade-2 bol-grade">
+        <div><h4>Avisos dos ministérios <small class="mudo">${respondidos} de ${mins.length} responderam${d.prazoAvisos ? ` · prazo ${U.fmt(d.prazoAvisos)}` : ''}</small></h4>
+          ${mins.length ? `<div class="progresso"><span style="width:${Math.round(respondidos / mins.length * 100)}%"></span></div>
+          <ul class="avisos-lista">${mins.map((m, i) => `<li class="av-${st(m) === 'Recebido' ? 'ok' : st(m) === 'Sem avisos' ? 'sem' : 'pend'}">
+            <div class="av-nome"><b>${esc(m)}</b>${av[m]?.texto ? `<small>${esc(av[m].texto)}</small>` : ''}</div>
+            ${editavel ? `<select data-acao-change="aviso-dem" data-id="${d.id}" data-i="${i}" aria-label="Situação do aviso de ${esc(m)}">${ST_AVISO.map((x) => `<option${st(m) === x ? ' selected' : ''}>${x}</option>`).join('')}</select>
+              <button class="icone" data-acao="aviso-texto" data-id="${d.id}" data-i="${i}" title="Anotar o aviso" aria-label="Anotar o aviso">✎</button>
+              <button class="icone" data-acao="copiar" data-texto="${esc(textoPedirAviso(d, m))}" title="Copiar mensagem pedindo o aviso" aria-label="Copiar mensagem pedindo o aviso">⧉</button>` : UI.chip(st(m), st(m) === 'Recebido' ? 's-publicado' : st(m) === 'Sem avisos' ? 'cinza' : 'alerta')}</li>`).join('')}</ul>
+          ${editavel ? `<button class="btn peq" data-acao="copiar" data-texto="${esc(textoPedirAviso(d, ''))}">Copiar mensagem para os grupos de líderes</button>` : ''}` : '<p class="mudo">Escolha em Editar de quais ministérios cobrar avisos.</p>'}</div>
+        <div><h4>Agenda do mês <small class="mudo">da Programação da igreja</small></h4>
+          ${d.edicao ? (agenda.length ? `<ul class="lista agenda-bol">${agenda.map((e) => `<li class="item"><span class="data">${U.fmt(e.data)} <small>${U.diaSemana(e.data)}${e.hora ? ' ' + esc(e.hora) : ''}</small></span><span class="txt">${esc(e.titulo)}<small>${esc(e.ministerio || '')}</small></span></li>`).join('')}</ul>
+            <button class="btn peq" data-acao="copiar" data-texto="${esc(textoAgenda(d.edicao))}">Copiar agenda em texto</button>` : '<p class="mudo">Nada na programação deste mês.</p>') : '<p class="mudo">Escolha o mês do boletim em Editar.</p>'}</div>
+      </div>
+      ${editavel && d.edicao && !db.demandas.some((x) => x.tipo === 'boletim' && x.edicao === mesSeguinteDe(d.edicao)) ? `<p class="bol-prox"><button class="btn" data-acao="proximo-boletim" data-id="${d.id}">Criar o boletim de ${esc(U.nomeMes(mesSeguinteDe(d.edicao)))}</button></p>` : ''}
+    </section>`;
+  }
+
   // ===== Links do que foi entregue (formulário, pasta no Drive, PDFs…) =====
   const SUGESTOES_LINK = {
     formulario: ['Link do formulário', 'Planilha de respostas'], certificado: ['Certificados em PDF (Drive)'], impresso: ['Arquivo final para a gráfica (Drive)', 'Arte (Drive)'],
@@ -655,7 +698,7 @@
   }
   function detalheDemanda(d) {
     const t = TIPOS[d.tipo] || TIPOS.arte, falta = pendenciasInfo(d);
-    const campos = camposDoTipo(d.tipo, d).filter((f) => f.k !== 'titulo' && f.k !== 'ministerioOutro');
+    const campos = camposDoTipo(d.tipo, d).filter((f) => !['titulo', 'ministerioOutro', 'ministeriosAvisos'].includes(f.k));
     const posts = db.posts.filter((p) => p.demandaId === d.id);
     const prod = checklistProducao(d.tipo, d), fisico = ehFisico(d.tipo);
     const feitos = prod.filter((i) => d.check?.[i]).length;
@@ -666,6 +709,7 @@
         <button class="btn perigo" data-acao="excluir-demanda" data-id="${d.id}">Excluir</button><button class="btn" data-acao="editar-demanda" data-id="${d.id}">Editar</button>
         ${fisico || vaiRedes(d) === 'Não' ? `<button class="btn" data-acao="post-de-demanda" data-id="${d.id}">+ Post de divulgação</button>` : `<button class="btn${ABERTAS.includes(d.status) ? '' : ' prim'}" data-acao="post-de-demanda" data-id="${d.id}">+ Post para esta demanda</button>`}
         ${ABERTAS.includes(d.status) ? `<button class="btn prim" data-acao="concluir-demanda" data-id="${d.id}">${fisico || vaiRedes(d) === 'Não' ? 'Marcar como entregue' : 'Marcar como concluída'}</button>` : `<button class="btn" data-acao="data-entrega" data-id="${d.id}">Entregue em ${U.fmt(d.concluidaEm, { ano: true })}: alterar</button><button class="btn" data-acao="reabrir-demanda" data-id="${d.id}">Reabrir</button>`}</div>
+      ${d.tipo === 'boletim' ? boletimHTML(d) : ''}
       <div class="grade-2 larga-esq">
         <section class="cartao">
           <div class="cd-topo">${UI.chip(d.status, UI.statusClasse(d.status))}<span class="tipo">${esc(t.nome)}</span>${foraDoPrazo(d) ? UI.chip(`pedida com menos de ${db.config.prazoMinimoDias} dias`, 'alerta') : ''}</div>
@@ -1673,6 +1717,19 @@
     },
     'briefing-whats': () => UI.modal({ titulo: 'Formulário para WhatsApp', largura: 'larga', corpo: `<div class="barra"><select id="tipo-whats">${tiposAtivos().map(([k, t]) => `<option value="${k}">${esc(t.nome)}</option>`).join('')}</select></div><pre class="whats" id="prev-whats">${esc(textoWhats('evento'))}</pre>`, rodape: '<span class="espaco"></span><button class="btn prim" data-acao="copiar-whats">Copiar</button>' }),
     'copiar-whats': () => U.copiar($('#prev-whats').textContent),
+    'devocional-recebido': (el) => { const d = db.demandas.find((x) => x.id === el.dataset.id); d.devocional = d.devocional === 'Recebido' ? 'Aguardando' : 'Recebido'; salvar(`Boletim: devocional ${d.devocional.toLowerCase()}`); render(); },
+    'aviso-texto': (el) => {
+      const d = db.demandas.find((x) => x.id === el.dataset.id), m = d.ministeriosAvisos[+el.dataset.i]; d.avisos = d.avisos || {};
+      const t = prompt(`Aviso de ${m} (deixe em branco para apagar):`, d.avisos[m]?.texto || ''); if (t == null) return;
+      d.avisos[m] = { ...(d.avisos[m] || {}), texto: t.trim(), ...(t.trim() ? { status: 'Recebido' } : {}) }; salvar(`Boletim: aviso de ${m}`); render();
+    },
+    'proximo-boletim': (el) => {
+      const d = db.demandas.find((x) => x.id === el.dataset.id), ym = U.mesSeguinte(d.edicao);
+      const n = { id: U.id(), criadoEm: new Date().toISOString(), solicitadoEm: U.hoje(), check: {}, status: 'Nova', tipo: 'boletim', titulo: 'Boletim de ' + U.nomeMes(ym), edicao: ym, devocional: 'Aguardando',
+        solicitante: d.solicitante, contato: d.contato, ministerio: d.ministerio, objetivo: d.objetivo, boletimFormato: d.boletimFormato, quantidade: d.quantidade, ministeriosAvisos: [...(d.ministeriosAvisos || [])], avisos: {},
+        ...(d.prazoAvisos ? { prazoAvisos: U.addDias(d.prazoAvisos, U.difDias(d.edicao + '-01', ym + '-01')) } : {}), ...(d.prazoPublicacao ? { prazoPublicacao: U.addDias(d.prazoPublicacao, U.difDias(d.edicao + '-01', ym + '-01')) } : {}) };
+      db.demandas.push(n); salvar(`Demanda: ${n.titulo}`); UI.toast(`${n.titulo} criado. Confira os prazos.`); location.hash = '#demandas/' + n.id;
+    },
     'adicionar-link': (el) => {
       const d = db.demandas.find((x) => x.id === el.dataset.id), l = lerLink('link-novo', d);
       if (l === null) return UI.toast('Cole o link primeiro.'); if (!l) return;
@@ -1861,6 +1918,10 @@
     const fil = t.closest('[data-filtro]');
     if (fil && t.dataset.f) { const f = estado.filtros[fil.dataset.filtro]; f[t.dataset.f] = t.type === 'checkbox' ? t.checked : t.value; if (t.type !== 'search') render(); return; }
     if ((['vaiParaRedes', 'ministerio', 'certModelo', 'finalidade'].includes(t.name) || t.dataset.acaoChange === 'tipo-dem') && t.closest('#form-dem')) { redesenharDem(); return; }
+    if (t.dataset.acaoChange === 'aviso-dem') {
+      const d = db.demandas.find((x) => x.id === t.dataset.id), m = d.ministeriosAvisos[+t.dataset.i]; d.avisos = d.avisos || {};
+      d.avisos[m] = { ...(d.avisos[m] || {}), status: t.value }; salvar(`Boletim: ${m} ${t.value.toLowerCase()}`); render(); return;
+    }
     if (t.dataset.acaoChange === 'check-dem') {
       const d = db.demandas.find((x) => x.id === t.dataset.id); d.check = d.check || {}; d.check[t.dataset.item] = t.checked;
       if (t.checked && d.status === 'Nova') d.status = 'Em produção';

@@ -487,3 +487,22 @@ button.rot-d:hover { border-color: var(--azul-claro); }
 .cartao-links .form-link { grid-template-columns: 1fr; }
 .cartao-links .form-link .btn { justify-self: start; }
 .cd-links { font-size: .78rem; color: var(--petroleo); font-weight: 500; }
+
+/* ===== Boletim mensal ===== */
+.boletim h4 { margin: 0 0 .5rem; color: var(--noite); font-size: .98rem; }
+.boletim h4 small { font-weight: 400; font-size: .78rem; }
+.bol-topo { display: flex; flex-wrap: wrap; gap: .6rem 1.2rem; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--linha); padding-bottom: .7rem; margin-bottom: .9rem; }
+.bol-topo h3 { margin: 0; }
+.bol-dev { display: flex; align-items: center; gap: .5rem; font-size: .9em; background: #f6e8c7; color: #7a5a12; border-radius: 99px; padding: .25rem .4rem .25rem .8rem; }
+.bol-dev.ok { background: #dcebe1; color: var(--verde-escuro); }
+.bol-grade { gap: 1.6rem; }
+.avisos-lista { list-style: none; margin: 0 0 .7rem; padding: 0; }
+.avisos-lista li { display: flex; align-items: center; gap: .4rem; padding: .4rem 0 .4rem .7rem; border-bottom: 1px solid var(--linha); border-left: 3px solid var(--mostarda); }
+.avisos-lista li.av-ok { border-left-color: var(--verde-lit); }
+.avisos-lista li.av-sem { border-left-color: #c9c3bb; }
+.avisos-lista li.av-sem .av-nome b { color: var(--texto-2); font-weight: 500; }
+.av-nome { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.av-nome small { color: var(--texto-2); font-size: .78rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.avisos-lista select { width: auto; font-size: .85em; padding: .2rem .4rem; }
+.agenda-bol { max-height: 22rem; overflow: auto; margin-bottom: .6rem; }
+.bol-prox { margin: 1rem 0 0; border-top: 1px solid var(--linha); padding-top: .8rem; }
