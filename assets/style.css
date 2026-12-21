@@ -430,3 +430,16 @@ body.com-modal { overflow: hidden; }
 .form-dem .acoes-form { border-top: 1px solid var(--linha); padding-top: 1rem; margin-top: .4rem; }
 @media (max-width: 1100px) { .grade-dem { grid-template-columns: repeat(2, minmax(0, 1fr)); } .grade-dem .larg-meia { grid-column: 1 / -1; } }
 @media (max-width: 860px) { .form-dem { padding: 1rem; } .grade-dem { grid-template-columns: 1fr; } }
+
+/* Lista de pessoas dos certificados */
+.pessoas { display: grid; gap: .45rem; }
+.pessoa { display: grid; grid-template-columns: 1.6rem minmax(0, 2fr) minmax(0, 1fr) auto; gap: .5rem; align-items: center; }
+.pessoas.infantil .pessoa { grid-template-columns: 1.6rem minmax(0, 1.6fr) minmax(0, .8fr) minmax(0, 1.4fr) minmax(0, 1.4fr) auto; }
+.pessoas.sem-genero .pessoa { grid-template-columns: 1.6rem minmax(0, 1fr) auto; }
+.pessoa-n { display: inline-grid; place-items: center; width: 1.5rem; height: 1.5rem; border-radius: 50%; background: var(--creme); color: var(--petroleo); font-size: .78rem; font-weight: 600; }
+.pessoas-pe { display: flex; align-items: center; gap: .8rem; margin-top: .5rem; flex-wrap: wrap; }
+@media (max-width: 860px) {
+  .pessoa, .pessoas.infantil .pessoa { grid-template-columns: 1.6rem minmax(0, 1fr) auto; background: var(--fundo); border-radius: 8px; padding: .5rem; }
+  .pessoa > input, .pessoa > select { grid-column: 2; }
+  .pessoa > .icone { grid-column: 3; grid-row: 1; }
+}

@@ -9,7 +9,7 @@
   const STATUS_POST = ['Ideia', 'Em produção', 'Pronto', 'Agendado', 'Publicado', 'Cancelado'];
   const STATUS_DEM = ['Nova', 'Aguardando informações', 'Em produção', 'Concluída', 'Cancelada'];
   const ABERTAS = ['Nova', 'Aguardando informações', 'Em produção'];
-  const VERSAO = '21/12/2026 · novo formulário de demandas';
+  const VERSAO = '21/12/2026 · certificados e formulários';
 
   const TIPOS = {
     evento: { nome: 'Divulgação de evento / programação', prod: ['Arte de divulgação (feed)', 'Versão para stories', 'Lembrete na véspera ou no dia', 'Combinar cobertura do evento'] },
@@ -20,10 +20,10 @@
     transmissao: { oculto: true, nome: 'Transmissão / culto no YouTube', prod: ['Thumbnail', 'Título e descrição no YouTube', 'Cortes para Reels/Shorts'] },
     podcast: { oculto: true, nome: 'Episódio no Spotify (sermão / podcast)', prod: ['Áudio tratado', 'Capa do episódio', 'Título e descrição', 'Publicado no Spotify'] },
     homenagem: { nome: 'Homenagem / data especial', prod: ['Fotos recebidas', 'Texto da homenagem revisado', 'Arte criada'] },
-    formulario: { nome: 'Formulário / inscrição', prod: ['Perguntas e campos definidos com quem pediu', 'Formulário criado (Google Forms ou outro)', 'Teste de preenchimento feito', 'Link enviado a quem pediu', 'Respostas compartilhadas com o responsável'] },
+    formulario: { nome: 'Formulário / inscrição', prod: ['Perguntas e campos definidos com quem pediu', 'Formulário criado (Google Forms ou outro)', 'Teste de preenchimento feito', 'Respostas ligadas a uma planilha e compartilhadas com o responsável', 'Link enviado a quem pediu', 'Link divulgado onde combinado (redes, WhatsApp, avisos)', 'Formulário fechado no prazo'] },
     impresso: { nome: 'Material impresso (banner, faixa, cartaz, flyer)', fisico: true, prod: ['Medidas, quantidade e local de uso confirmados', 'Arte criada no tamanho final (sangria e margem de segurança)', 'Arquivo fechado para a gráfica (PDF, CMYK, 300 dpi)', 'Orçamento aprovado', 'Prova aprovada pelo solicitante', 'Enviado para a gráfica', 'Material entregue ou retirado'] },
     lembranca: { nome: 'Lembrança / brinde', fisico: true, prod: ['Quantidade e público confirmados', 'Orçamento aprovado', 'Arte da tag, etiqueta ou cartão criada', 'Pedido feito ao fornecedor (ou impressão)', 'Montagem e embalagem', 'Entregue ao ministério'] },
-    certificado: { nome: 'Certificados', fisico: true, prod: ['Lista de nomes recebida e grafia conferida', 'Modelo do certificado no padrão da IPJC', 'Texto, datas e carga horária conferidos', 'Assinaturas definidas', 'Certificados gerados (um por pessoa)', 'Impressos ou enviados em PDF'] },
+    certificado: { nome: 'Certificados', fisico: true, prod: ['Dados de cada pessoa conferidos (nome completo, pais, data e pastor)', 'Modelo e local certos (sede ou congregação)', 'Texto ajustado para cada pessoa (recebido / recebida)', 'Um certificado por pessoa gerado', 'Assinaturas do presidente e do secretário do Conselho', 'Impressos ou enviados em PDF'] },
     apresentacao: { nome: 'Slides / telão (avisos, cultos, eventos)', fisico: true, prod: ['Conteúdo recebido', 'Slides no modelo da IPJC (16:9)', 'Arquivo enviado à equipe de projeção'] },
     arte: { nome: 'Arte avulsa / outro', prod: ['Peça criada'] },
   };
@@ -37,6 +37,14 @@
   const PROD_FISICO = ['Solicitante avisado da entrega'];
   const checklistProducao = (tipo, d = {}) => [...PROD_INICIO.slice(0, 1), ...(TIPOS[tipo] || TIPOS.arte).prod, ...PROD_INICIO.slice(1), ...(ehFisico(tipo) || d.vaiParaRedes === 'Não' ? PROD_FISICO : PROD_DIGITAL)];
 
+  const MODELOS_CERT = ['Batismo infantil', 'Profissão de fé', 'Profissão de fé e batismo', 'Outro (curso, evento…)'];
+  const LOCAIS_CERT = ['Sede (Jardim Camburi)', 'Congregação Chácara Parreiral', 'Congregação Santa Maria de Jetibá'];
+  const FINALIDADES_FORM = ['Inscrição em evento ou programação', 'Inscrição em classe ou curso (EBD, discipulado…)', 'Pesquisa de interesse', 'Cadastro ou atualização de dados', 'Outro'];
+  // "se": o campo só aparece quando a condição vale (se o valor que controla ainda não foi escolhido, aparece).
+  const sacramental = (v) => v.certModelo === undefined || (!!v.certModelo && !v.certModelo.startsWith('Outro'));
+  const certOutro = (v) => v.certModelo === undefined || !!v.certModelo?.startsWith('Outro');
+  const formEvento = (v) => v.finalidade === undefined || v.finalidade === 'Inscrição em evento ou programação';
+  const formInscricao = (v) => v.finalidade === undefined || /^Inscrição/.test(v.finalidade || '');
   // Campos do briefing. obrig: true (todos) ou lista de tipos. tipos: em quais tipos o campo aparece (vazio = todos)
   const CAMPOS_DEM = [
     // 1. Pedido
@@ -50,38 +58,46 @@
     { k: 'objetivo', l: 'Descrição da demanda', t: 'area', rows: 4, obrig: true, ph: 'O que precisa ser feito, para quê e para quem. Ex.: arte de divulgação para que os homens se inscrevam no retiro até 20/02.', g: 'descricao', larg: true },
     { k: 'publico', l: 'Público', ph: 'Ex.: toda a igreja, adolescentes, visitantes', g: 'descricao' },
     // 3. Detalhes do tipo
-    { k: 'dataEvento', l: 'Data do evento', t: 'date', tipos: ['evento', 'cobertura', 'transmissao', 'homenagem', 'campanha', 'impresso', 'lembranca', 'apresentacao', 'certificado', 'formulario'], obrig: ['evento', 'cobertura', 'transmissao'], g: 'detalhes' },
+    { k: 'certModelo', l: 'Modelo do certificado', t: 'select', opcoes: MODELOS_CERT, tipos: ['certificado'], obrig: ['certificado'], g: 'detalhes' },
+    { k: 'certLocal', l: 'Onde foi celebrado', t: 'select', opcoes: LOCAIS_CERT, tipos: ['certificado'], obrig: ['certificado'], se: sacramental, g: 'detalhes' },
+    { k: 'finalidade', l: 'Para que é o formulário?', t: 'select', opcoes: FINALIDADES_FORM, tipos: ['formulario'], obrig: ['formulario'], g: 'detalhes' },
+    { k: 'dataEvento', l: 'Data do evento', lTipo: { certificado: 'Data da celebração', formulario: 'Data do evento' }, se: (v, tipo) => (tipo === 'formulario' ? formEvento(v) : tipo === 'certificado' ? v.certModelo !== '' : true), obrigSe: (v, tipo) => tipo === 'certificado' && sacramental(v) && v.certModelo !== undefined, t: 'date', tipos: ['evento', 'cobertura', 'transmissao', 'homenagem', 'campanha', 'impresso', 'lembranca', 'apresentacao', 'certificado', 'formulario'], obrig: ['evento', 'cobertura', 'transmissao'], g: 'detalhes' },
     { k: 'dataEventoFim', l: 'Termina em (se durar mais de um dia)', t: 'date', tipos: ['evento', 'campanha'], g: 'detalhes' },
     { k: 'horaEvento', l: 'Horário', t: 'time', tipos: ['evento', 'cobertura', 'transmissao'], obrig: ['evento', 'cobertura', 'transmissao'], g: 'detalhes' },
     { k: 'local', l: 'Local', tipos: ['evento', 'cobertura'], obrig: ['evento', 'cobertura'], ph: 'Ex.: templo da IPJC, Praça Nilze Mendes', g: 'detalhes' },
     { k: 'endereco', l: 'Endereço completo (se fora do templo)', tipos: ['evento'], g: 'detalhes' },
-    { k: 'valor', l: 'Valor (ou "gratuito")', tipos: ['evento', 'formulario'], obrig: ['evento'], g: 'detalhes' },
+    { k: 'oficiante', l: 'Pastor que celebrou', ph: 'Ex.: Rev. André Fellipe dos Santos', tipos: ['certificado'], se: sacramental, obrigSe: (v) => sacramental(v) && v.certModelo !== undefined, g: 'detalhes' },
+    { k: 'valor', l: 'Valor (ou "gratuito")', tipos: ['evento', 'formulario'], obrig: ['evento'], se: (v, tipo) => tipo !== 'formulario' || formInscricao(v), g: 'detalhes' },
+    { k: 'vagas', l: 'Limite de vagas (se houver)', tipos: ['formulario'], se: formInscricao, g: 'detalhes' },
     { k: 'inscricao', l: 'Inscrição: como, onde e até quando', lTipo: { formulario: 'Até quando o formulário fica aberto' }, tipos: ['evento', 'campanha', 'formulario'], g: 'detalhes' },
     { k: 'perguntas', l: 'Perguntas / informações que o formulário deve coletar', t: 'area', rows: 3, tipos: ['formulario'], obrig: ['formulario'], ph: 'Ex.: nome completo, telefone, idade, se tem restrição alimentar', g: 'detalhes', larg: true },
     { k: 'respostasPara', l: 'Quem recebe as respostas', tipos: ['formulario'], g: 'detalhes' },
     { k: 'convidado', l: 'Preletor / convidado (nome completo e título)', tipos: ['evento', 'transmissao', 'podcast', 'video'], g: 'detalhes' },
     { k: 'homenageado', l: 'Quem será homenageado', tipos: ['homenagem'], obrig: ['homenagem'], g: 'detalhes' },
-    { k: 'listaNomes', l: 'Lista de nomes: onde está?', tipos: ['certificado'], obrig: ['certificado'], ph: 'Ex.: planilha enviada pelo WhatsApp', g: 'detalhes' },
-    { k: 'cargaHoraria', l: 'Curso / evento e carga horária', tipos: ['certificado'], ph: 'Ex.: Curso de Noivos, 12 horas', g: 'detalhes' },
-    { k: 'assinaturas', l: 'Quem assina', tipos: ['certificado'], ph: 'Ex.: Rev. Fulano e presidente da UMP', g: 'detalhes' },
-    { k: 'tamanho', l: 'Tamanho / formato', tipos: ['impresso', 'lembranca', 'certificado'], obrig: ['impresso'], ph: 'Ex.: banner 1,20 × 0,90 m; flyer A5; certificado A4 deitado', g: 'detalhes' },
-    { k: 'quantidade', l: 'Quantidade', tipos: ['impresso', 'lembranca', 'certificado'], obrig: ['impresso', 'lembranca', 'certificado'], g: 'detalhes' },
-    { k: 'material', l: 'Material / acabamento', tipos: ['impresso', 'lembranca', 'certificado'], ph: 'Ex.: lona com ilhós, papel couché 150 g, só PDF', g: 'detalhes' },
+    { k: 'cargaHoraria', l: 'Curso / evento e carga horária', tipos: ['certificado'], se: certOutro, ph: 'Ex.: Curso de Noivos, 12 horas', g: 'detalhes' },
+    { k: 'assinaturas', l: 'Quem assina', tipos: ['certificado'], se: certOutro, ph: 'Ex.: Rev. Fulano e presidente da UMP', g: 'detalhes' },
+    { k: 'pessoas', l: 'Pessoas', lSe: (v) => (v.certModelo === 'Batismo infantil' ? 'Crianças batizadas' : 'Pessoas'), t: 'pessoas', tipos: ['certificado'], obrigSe: (v) => !v.listaNomes, g: 'detalhes', larg: true, whats: 'nome completo e gênero de cada pessoa (no batismo infantil, também os nomes do pai e da mãe)' },
+    { k: 'listaNomes', l: 'Se forem muitas pessoas: onde está a lista?', tipos: ['certificado'], ph: 'Ex.: planilha enviada pelo WhatsApp', g: 'detalhes' },
+    { k: 'tamanho', l: 'Tamanho / formato', tipos: ['impresso', 'lembranca', 'certificado'], se: (v, tipo) => tipo !== 'certificado' || certOutro(v), obrig: ['impresso'], ph: 'Ex.: banner 1,20 × 0,90 m; flyer A5', g: 'detalhes' },
+    { k: 'quantidade', l: 'Quantidade', tipos: ['impresso', 'lembranca'], obrig: ['impresso', 'lembranca'], g: 'detalhes' },
+    { k: 'certEntrega', l: 'Impresso ou PDF?', t: 'select', opcoes: ['Impresso', 'PDF', 'Impresso e PDF'], tipos: ['certificado'], g: 'detalhes' },
+    { k: 'material', l: 'Material / acabamento', tipos: ['impresso', 'lembranca'], ph: 'Ex.: lona com ilhós, papel couché 150 g', g: 'detalhes' },
     { k: 'localUso', l: 'Onde será usado / instalado', tipos: ['impresso', 'apresentacao'], g: 'detalhes' },
     { k: 'orcamento', l: 'Orçamento disponível e quem paga', tipos: ['impresso', 'lembranca'], g: 'detalhes' },
     { k: 'fornecedor', l: 'Gráfica / fornecedor', tipos: ['impresso', 'lembranca'], g: 'detalhes' },
     // 4. Entrega
     { k: 'vaiParaRedes', l: 'Precisa ir para as redes?', t: 'select', opcoes: ['Sim', 'Não'], obrig: true, tipos: TIPOS_DIGITAIS, g: 'entrega' },
     { k: 'prazoPublicacao', l: 'Entregar até', lFisico: 'Entregar até', t: 'date', obrig: true, g: 'entrega' },
+    { k: 'ondeDivulgar', l: 'Onde o link vai ser divulgado', t: 'multi', opcoes: ['Redes sociais', 'WhatsApp da igreja', 'Avisos no culto', 'Site'], tipos: ['formulario'], g: 'entrega', larg: true },
     { k: 'divulgarRedes', l: 'Também divulgar nas redes?', t: 'select', opcoes: ['Não', 'Sim'], tipos: ['impresso', 'lembranca', 'apresentacao', 'certificado'], g: 'entrega' },
     { k: 'redes', l: 'Onde publicar', t: 'multi', opcoes: () => db.config.redes.filter((r) => !ehRedeExterna(r)), tipos: TIPOS_DIGITAIS, g: 'entrega', larg: true },
     { k: 'formatos', l: 'Formatos', t: 'multi', opcoes: () => db.config.formatos.filter((r) => !ehRedeExterna(r)), tipos: TIPOS_DIGITAIS, g: 'entrega', larg: true },
     // 5. Conteúdo da peça
-    { k: 'textoBase', l: 'Informações que devem aparecer / texto-base', t: 'area', rows: 3, g: 'conteudo', larg: true },
-    { k: 'versiculo', l: 'Versículo (com referência)', ph: 'Ex.: Romanos 12.2', g: 'conteudo' },
-    { k: 'autorizacaoImagem', l: 'Aparecem pessoas? Autorização de uso de imagem', t: 'select', opcoes: ['Não aparecem pessoas', 'Sim, autorização confirmada', 'Pendente'], obrig: ['cobertura'], g: 'conteudo' },
+    { k: 'textoBase', l: 'Informações que devem aparecer / texto-base', lTipo: { formulario: 'Texto de apresentação do formulário', certificado: 'Algo diferente no texto do certificado?' }, t: 'area', rows: 3, g: 'conteudo', larg: true },
+    { k: 'versiculo', l: 'Versículo (com referência)', ph: 'Ex.: Romanos 12.2', se: (v, tipo) => tipo !== 'formulario', g: 'conteudo' },
+    { k: 'autorizacaoImagem', l: 'Aparecem pessoas? Autorização de uso de imagem', t: 'select', opcoes: ['Não aparecem pessoas', 'Sim, autorização confirmada', 'Pendente'], obrig: ['cobertura'], se: (v, tipo) => !['formulario', 'certificado'].includes(tipo), g: 'conteudo' },
     { k: 'contato_publico', l: 'Contato para dúvidas que pode aparecer no post', tipos: ['evento', 'campanha', 'formulario'], g: 'conteudo' },
-    { k: 'materiais', l: 'Materiais: fotos, logos, vídeos (onde estão?)', t: 'area', rows: 2, g: 'conteudo', larg: true },
+    { k: 'materiais', l: 'Materiais: fotos, logos, vídeos (onde estão?)', t: 'area', rows: 2, se: (v, tipo) => tipo !== 'certificado', g: 'conteudo', larg: true },
     { k: 'obs', l: 'Observações', t: 'area', rows: 2, g: 'conteudo', larg: true },
   ];
   const GRUPOS_DEM = [['pedido', 'Pedido'], ['descricao', 'Descrição'], ['detalhes', 'Detalhes'], ['entrega', 'Entrega'], ['conteudo', 'Conteúdo da peça']];
@@ -92,8 +108,8 @@
   const rotuloPrazo = () => 'Entregar até';
   const camposDoTipo = (tipo, v = {}) => {
     const fis = ehFisico(tipo), vai = fis ? '' : v.vaiParaRedes || '';
-    return CAMPOS_DEM.filter((f) => (!f.tipos || !f.tipos.length || f.tipos.includes(tipo)) && !(vai === 'Não' && ['redes', 'formatos'].includes(f.k)) && !(f.k === 'ministerioOutro' && v.ministerio !== undefined && v.ministerio !== 'Outros' && !v.ministerioOutro)).map((f) => {
-      let l = f.lTipo?.[tipo] || (fis && f.lFisico ? f.lFisico : f.l), obrig = f.obrig === true || (Array.isArray(f.obrig) && f.obrig.includes(tipo));
+    return CAMPOS_DEM.filter((f) => (!f.tipos || !f.tipos.length || f.tipos.includes(tipo)) && !(vai === 'Não' && ['redes', 'formatos'].includes(f.k)) && !(f.k === 'ministerioOutro' && v.ministerio !== undefined && v.ministerio !== 'Outros' && !v.ministerioOutro) && (!f.se || f.se(v, tipo))).map((f) => {
+      let l = f.lSe?.(v) || f.lTipo?.[tipo] || (fis && f.lFisico ? f.lFisico : f.l), obrig = f.obrig === true || (Array.isArray(f.obrig) && f.obrig.includes(tipo)) || !!f.obrigSe?.(v, tipo);
       if (f.k === 'prazoPublicacao' && !fis) {
         obrig = vai === 'Sim';
         l = vai === '' ? 'Se for para as redes, entregar até' : 'Entregar até';
@@ -102,6 +118,16 @@
     });
   };
 
+  const textoPessoa = (p) => `${p.nome}${p.genero ? ` (${p.genero.toLowerCase()})` : ''}${p.pai || p.mae ? `, ${p.genero === 'Feminino' ? 'filha' : p.genero === 'Masculino' ? 'filho' : 'filho(a)'} de ${[p.pai, p.mae].filter(Boolean).join(' e ')}` : ''}`;
+  // Valor de um campo da demanda em texto simples (para tela, WhatsApp e relatório).
+  function valorCampo(f, v, d = {}) {
+    if (f.t === 'pessoas') return (v || []).map((p, i) => `${i + 1}. ${textoPessoa(p)}`).join('\n');
+    if (Array.isArray(v)) return v.join(', ');
+    if (f.t === 'date') return U.fmt(v, { ano: true });
+    if (f.k === 'ministerio') return nomeMin(d);
+    return v;
+  }
+  const valorHTML = (f, v, d) => esc(valorCampo(f, v, d)).replace(/\n/g, '<br>');
   const CAMPOS_POST_MET = [
     { k: 'alcance', l: 'Alcance' }, { k: 'visualizacoes', l: 'Visualizações' }, { k: 'curtidas', l: 'Curtidas' },
     { k: 'comentarios', l: 'Comentários' }, { k: 'compartilhamentos', l: 'Compartilhamentos' }, { k: 'salvamentos', l: 'Salvamentos' },
@@ -187,7 +213,7 @@
       eventos: db.eventos, temas: db.temas, datasCustom: db.datasCustom, datasOcultas: db.datasOcultas, datasNotas: db.datasNotas || {},
       eventosComDemanda: [...new Set(db.demandas.filter((d) => d.eventoId && d.status !== 'Cancelada').map((d) => d.eventoId))],
       posts: db.posts.filter((p) => p.status !== 'Cancelado').map((p) => pega(p, ['id', 'titulo', 'data', 'hora', 'redes', 'formato', 'status', 'linha', 'legenda', 'link', 'demandaId', 'eventoId', 'dataComemorativa'])),
-      demandas: db.demandas.filter((d) => ABERTAS.includes(d.status)).map((d) => pega(d, ['id', 'titulo', 'tipo', 'ministerio', 'ministerioOutro', 'solicitante', 'status', 'prazoPublicacao', 'solicitadoEm', 'criadoEm', 'objetivo', 'publico', 'vaiParaRedes', 'redes', 'formatos', 'textoBase', 'versiculo', 'tamanho', 'quantidade', 'material', 'localUso', 'perguntas', 'respostasPara', 'listaNomes', 'cargaHoraria', 'assinaturas', 'dataEvento', 'horaEvento', 'local', 'eventoId', 'check'])),
+      demandas: db.demandas.filter((d) => ABERTAS.includes(d.status)).map((d) => pega(d, ['id', 'titulo', 'tipo', 'ministerio', 'ministerioOutro', 'solicitante', 'status', 'prazoPublicacao', 'solicitadoEm', 'criadoEm', 'objetivo', 'publico', 'vaiParaRedes', 'redes', 'formatos', 'textoBase', 'versiculo', 'tamanho', 'quantidade', 'material', 'localUso', 'perguntas', 'respostasPara', 'finalidade', 'vagas', 'ondeDivulgar', 'certModelo', 'certLocal', 'certEntrega', 'oficiante', 'pessoas', 'listaNomes', 'cargaHoraria', 'assinaturas', 'dataEvento', 'horaEvento', 'local', 'eventoId', 'check'])),
     };
   }
   let ultimaVisao = null;
@@ -218,7 +244,7 @@
       <div class="grade-2 larga-esq"><section class="cartao">
         <div class="cd-topo">${UI.chip(d.status, UI.statusClasse(d.status))}<span class="tipo">${esc(TIPOS[d.tipo]?.nome || d.tipo)}</span></div>
         <h2>${esc(d.titulo)}</h2><p class="mudo">${esc(nomeMin(d))} · pedido por ${esc(d.solicitante || '—')} em ${U.fmt(pedidoEm(d), { ano: true })}</p>
-        <dl class="briefing">${campos.map((f) => `<dt>${esc(f.l)}</dt><dd>${Array.isArray(d[f.k]) ? esc(d[f.k].join(', ')) : f.t === 'date' ? U.fmt(d[f.k], { ano: true }) : esc(d[f.k])}</dd>`).join('')}</dl></section>
+        <dl class="briefing">${campos.map((f) => `<dt>${esc(f.l)}</dt><dd>${valorHTML(f, d[f.k], d)}</dd>`).join('')}</dl></section>
         <div><section class="cartao"><h3>Produção ${feitos}/${prod.length}</h3><div class="progresso"><span style="width:${prod.length ? Math.round(feitos / prod.length * 100) : 0}%"></span></div>
           <ul class="checklist auto">${prod.map((x) => `<li class="${d.check?.[x] ? 'feito' : ''}">${esc(x)}</li>`).join('')}</ul></section>
         ${posts.length ? `<section class="cartao"><h3>Posts desta demanda</h3><ul class="lista-simples">${posts.map((p) => `<li><button class="link" data-acao="editar-post" data-id="${p.id}">${esc(p.titulo)}</button> <small class="mudo">${U.fmt(p.data)} · ${esc(p.status)}</small></li>`).join('')}</ul></section>` : ''}</div></div>`;
@@ -525,7 +551,8 @@
       </form>`;
   }
   function camposDemHTML(tipo, v, editando = !!$('#form-dem')?.dataset.id) {
-    const campos = camposDoTipo(tipo, v), campo = (f) => UI.campo({ ...f, classe: f.larg || ['area', 'multi'].includes(f.t) ? 'larg' : '' }, v[f.k]);
+    v = { certModelo: '', finalidade: '', ...v };
+    const campos = camposDoTipo(tipo, v), campo = (f) => (f.t === 'pessoas' ? pessoasHTML(f, v) : UI.campo({ ...f, classe: f.larg || ['area', 'multi'].includes(f.t) ? 'larg' : '' }, v[f.k]));
     const extra = { pedido: `<div class="campo larg-meia"><label for="f_tipo">Tipo de demanda <span class="obrig">*</span></label>
           <select id="f_tipo" name="tipo" data-acao-change="tipo-dem">${tiposAtivos(tipo).map(([k, t]) => `<option value="${k}"${k === tipo ? ' selected' : ''}>${esc(t.nome)}</option>`).join('')}</select>
           <small>Os campos mudam conforme o tipo. Os marcados com * são o mínimo para começar.</small></div>
@@ -536,10 +563,43 @@
       return `<fieldset class="grupo-dem"><legend><span>${i + 1}</span>${nome}</legend><div class="form-grade grade-dem">${html}</div></fieldset>`;
     }).join('');
   }
+  // Lista de pessoas dos certificados (uma linha por certificado)
+  function pessoasHTML(f, v) {
+    const infantil = v.certModelo === 'Batismo infantil', comGenero = !certOutro(v) || !v.certModelo;
+    const lista = v.pessoas?.length ? v.pessoas : [{}];
+    const linha = (p, i) => `<div class="pessoa">
+      <span class="pessoa-n">${i + 1}</span>
+      <input name="pes_nome" value="${esc(p.nome || '')}" placeholder="${infantil ? 'Nome completo da criança' : 'Nome completo'}" aria-label="Nome completo">
+      ${comGenero ? `<select name="pes_gen" aria-label="Gênero"><option value="">Gênero…</option>${(infantil ? [['Masculino', 'Menino'], ['Feminino', 'Menina']] : [['Masculino', 'Masculino'], ['Feminino', 'Feminino']]).map(([val, rot]) => `<option value="${val}"${p.genero === val ? ' selected' : ''}>${rot}</option>`).join('')}</select>` : ''}
+      ${infantil ? `<input name="pes_pai" value="${esc(p.pai || '')}" placeholder="Nome completo do pai" aria-label="Pai"><input name="pes_mae" value="${esc(p.mae || '')}" placeholder="Nome completo da mãe" aria-label="Mãe">` : ''}
+      <button type="button" class="icone" data-acao="rem-pessoa" data-i="${i}" aria-label="Remover">×</button></div>`;
+    const n = (v.pessoas || []).filter((p) => p.nome).length;
+    return `<div class="campo larg pessoas-campo"><label>${esc(f.l)}${f.obrig ? ' <span class="obrig">*</span>' : ''}</label>
+      <div class="pessoas ${infantil ? 'infantil' : ''} ${comGenero ? '' : 'sem-genero'}">${lista.map(linha).join('')}</div>
+      <div class="pessoas-pe"><button type="button" class="btn peq" data-acao="add-pessoa">+ ${infantil ? 'Outra criança' : 'Outra pessoa'}</button><small>${n ? `${n} ${n > 1 ? 'certificados' : 'certificado'}.` : 'Um certificado por linha.'}${comGenero ? ' O gênero ajusta o texto (recebido / recebida).' : ''}</small></div></div>`;
+  }
+  function lerPessoas(f) {
+    const fd = new FormData(f), nomes = fd.getAll('pes_nome'), gen = fd.getAll('pes_gen'), pai = fd.getAll('pes_pai'), mae = fd.getAll('pes_mae');
+    return nomes.map((nome, i) => ({ nome: nome.trim(), genero: gen[i] || '', pai: (pai[i] || '').trim(), mae: (mae[i] || '').trim() }))
+      .map((p) => Object.fromEntries(Object.entries(p).filter(([, x]) => x)));
+  }
+  // Lê tudo o que está no formulário da demanda (só os campos visíveis).
+  function lerDem(f) {
+    const o = UI.lerForm(f, CAMPOS_DEM.filter((x) => x.t !== 'pessoas').map((x) => ({ ...x, opcoes: x.opcoes ? opc(x) : undefined })).filter((x) => f.querySelector(`[name="${x.k}"]`)));
+    if (f.querySelector('[name=pes_nome]')) o.pessoas = lerPessoas(f);
+    if (f.status) o.status = f.status.value;
+    o.tipo = f.tipo.value;
+    return o;
+  }
+  function redesenharDem(muda = (v) => v) {
+    const f = $('#form-dem'), v = muda(lerDem(f));
+    $('#campos-dem').innerHTML = camposDemHTML(v.tipo, v);
+  }
   function salvarDemanda() {
     const f = $('#form-dem'), tipo = f.tipo.value;
-    const o = UI.lerForm(f, camposDoTipo(tipo, { vaiParaRedes: f.vaiParaRedes?.value }).concat([{ k: 'status' }]));
-    o.tipo = tipo;
+    const o = lerDem(f);
+    if (o.pessoas) o.pessoas = o.pessoas.filter((p) => p.nome);
+    if (!f.status) delete o.status;
     if (!o.titulo) { UI.toast('Dê um título à demanda.'); return; }
     let d = db.demandas.find((x) => x.id === f.dataset.id);
     if (!d) { d = { id: U.id(), criadoEm: new Date().toISOString(), check: {}, eventoId: f.dataset.evento || '' }; db.demandas.push(d); o.status = o.status || 'Nova'; }
@@ -576,7 +636,7 @@
           <h2>${esc(d.titulo)}</h2>
           <p class="mudo">${esc(nomeMin(d))} · pedido por ${esc(d.solicitante)}${d.contato ? ' (' + esc(d.contato) + ')' : ''} em ${U.fmt(pedidoEm(d), { ano: true })}</p>
           ${ev ? `<p>Evento da agenda: <strong>${U.fmt(ev.data)}</strong> – ${esc(ev.titulo)}</p>` : ''}
-          <dl class="briefing">${campos.map((f) => { const v = d[f.k]; const vazio = Array.isArray(v) ? !v.length : !v; return `<dt>${esc(f.l)}${f.obrig ? ' *' : ''}</dt><dd class="${vazio && f.obrig ? 'falta' : vazio ? 'mudo' : ''}">${vazio ? (f.obrig ? 'falta' : '—') : esc(Array.isArray(v) ? v.join(', ') : f.t === 'date' ? U.fmt(v, { ano: true }) : f.k === 'ministerio' ? nomeMin(d) : v)}</dd>`; }).join('')}</dl>
+          <dl class="briefing">${campos.map((f) => { const v = d[f.k]; const vazio = Array.isArray(v) ? !v.length : !v; return `<dt>${esc(f.l)}${f.obrig ? ' *' : ''}</dt><dd class="${vazio && f.obrig ? 'falta' : vazio ? 'mudo' : ''}">${vazio ? (f.obrig ? 'falta' : '—') : valorHTML(f, v, d)}</dd>`; }).join('')}</dl>
         </section>
         <div>
           <section class="cartao"><h3>O que preciso saber ${falta.length ? `<small class="falta">${falta.length} pendente${falta.length > 1 ? 's' : ''}</small>` : '<small class="ok-txt">completo</small>'}</h3>
@@ -593,10 +653,10 @@
     const lista = (d ? pendenciasInfo(d) : campos);
     const prazo = db.config.prazoMinimoDias;
     if (d && !lista.length) {
-      return `*${d.titulo}*\n${campos.filter((f) => d[f.k] && (!Array.isArray(d[f.k]) || d[f.k].length)).map((f) => `• ${f.l.split(':')[0]}: ${Array.isArray(d[f.k]) ? d[f.k].join(', ') : f.t === 'date' ? U.fmt(d[f.k], { ano: true }) : d[f.k]}`).join('\n')}`;
+      return `*${d.titulo}*\n${campos.filter((f) => d[f.k] && (!Array.isArray(d[f.k]) || d[f.k].length)).map((f) => `• ${f.l.split(':')[0]}: ${f.t === 'pessoas' ? '\n' : ''}${valorCampo(f, d[f.k], d)}`).join('\n')}`;
     }
     const fis = ehFisico(tipo);
-    return `${d ? `Olá! Para preparar ${fis ? '' : 'a divulgação de '}*${d.titulo}*, ainda preciso de:` : `Olá! Para preparar ${fis ? 'este material' : 'a divulgação nas redes da IPJC'}, preciso destas informações (${TIPOS[tipo].nome.toLowerCase()}):`}\n\n${lista.map((f, i) => `${i + 1}. ${f.l}${f.obrig && !d ? ' *' : ''}${f.t === 'multi' ? ` (${f.opcoes.join(' / ')})` : ''}${f.t === 'select' && f.k !== 'ministerio' ? ` (${f.opcoes.join(' / ')})` : ''}`).join('\n')}\n\n${d ? '' : '* obrigatório\n'}Os pedidos precisam chegar com pelo menos ${prazo} dias de antecedência${ehFisico(tipo) ? ' da data em que o material precisa estar pronto (impressos podem precisar de mais tempo por causa da gráfica)' : ' da data de entrega'}. Obrigada!`;
+    return `${d ? `Olá! Para preparar ${fis ? '' : 'a divulgação de '}*${d.titulo}*, ainda preciso de:` : `Olá! Para preparar ${fis ? 'este material' : 'a divulgação nas redes da IPJC'}, preciso destas informações (${TIPOS[tipo].nome.toLowerCase()}):`}\n\n${lista.map((f, i) => `${i + 1}. ${f.l}${f.whats ? ` (${f.whats})` : ''}${f.obrig && !d ? ' *' : ''}${f.t === 'multi' ? ` (${f.opcoes.join(' / ')})` : ''}${f.t === 'select' && f.k !== 'ministerio' ? ` (${f.opcoes.join(' / ')})` : ''}`).join('\n')}\n\n${d ? '' : '* obrigatório\n'}Os pedidos precisam chegar com pelo menos ${prazo} dias de antecedência${ehFisico(tipo) ? ' da data em que o material precisa estar pronto (impressos podem precisar de mais tempo por causa da gráfica)' : ' da data de entrega'}. Obrigada!`;
   }
 
   // ================== PUBLICAÇÕES ==================
@@ -1496,6 +1556,8 @@
       d.status = 'Concluída'; d.concluidaEm = data === U.hoje() ? new Date().toISOString() : data + 'T12:00:00';
       salvar(`${nova ? 'Demanda concluída' : 'Data de entrega'}: ${d.titulo}`); UI.fechar(); UI.toast(nova ? `Demanda concluída em ${U.fmt(data)}.` : `Data de entrega alterada para ${U.fmt(data)}.`); render();
     },
+    'add-pessoa': () => redesenharDem((v) => ({ ...v, pessoas: [...(v.pessoas || []), {}] })),
+    'rem-pessoa': (el) => redesenharDem((v) => ({ ...v, pessoas: (v.pessoas || []).filter((_, i) => i !== +el.dataset.i) })),
     'excluir-demanda': (el) => {
       const d = db.demandas.find((x) => x.id === el.dataset.id); if (!d) return;
       const ps = db.posts.filter((p) => p.demandaId === d.id);
@@ -1639,8 +1701,7 @@
     if (t.dataset.camada) { estado.camadas[t.dataset.camada] = t.checked; render(); return; }
     const fil = t.closest('[data-filtro]');
     if (fil && t.dataset.f) { const f = estado.filtros[fil.dataset.filtro]; f[t.dataset.f] = t.type === 'checkbox' ? t.checked : t.value; if (t.type !== 'search') render(); return; }
-    if ((t.name === 'vaiParaRedes' || t.name === 'ministerio') && t.closest('#form-dem')) { const f = $('#form-dem'); const atual = UI.lerForm(f, CAMPOS_DEM.map((x) => ({ ...x, opcoes: x.opcoes ? opc(x) : undefined })).filter((x) => f.querySelector(`[name="${x.k}"]`))); atual.status = f.status?.value; $('#campos-dem').innerHTML = camposDemHTML(f.tipo.value, atual); return; }
-    if (t.dataset.acaoChange === 'tipo-dem') { const f = $('#form-dem'); const atual = UI.lerForm(f, CAMPOS_DEM.map((x) => ({ ...x, opcoes: x.opcoes ? opc(x) : undefined })).filter((x) => f.querySelector(`[name="${x.k}"]`))); atual.status = f.status?.value; $('#campos-dem').innerHTML = camposDemHTML(t.value, atual); return; }
+    if ((['vaiParaRedes', 'ministerio', 'certModelo', 'finalidade'].includes(t.name) || t.dataset.acaoChange === 'tipo-dem') && t.closest('#form-dem')) { redesenharDem(); return; }
     if (t.dataset.acaoChange === 'check-dem') {
       const d = db.demandas.find((x) => x.id === t.dataset.id); d.check = d.check || {}; d.check[t.dataset.item] = t.checked;
       if (t.checked && d.status === 'Nova') d.status = 'Em produção';
