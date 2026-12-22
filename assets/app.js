@@ -9,7 +9,7 @@
   const STATUS_POST = ['Ideia', 'Em produção', 'Pronto', 'Agendado', 'Publicado', 'Cancelado'];
   const STATUS_DEM = ['Nova', 'Aguardando informações', 'Em produção', 'Concluída', 'Cancelada'];
   const ABERTAS = ['Nova', 'Aguardando informações', 'Em produção'];
-  const VERSAO = '22/12/2026 · solicitação no lugar de pedido';
+  const VERSAO = '22/12/2026 · relatórios na visualização';
 
   const TIPOS = {
     evento: { nome: 'Divulgação de programação', prod: ['Arte de divulgação (feed)', 'Versão para stories', 'Lembrete na véspera ou no dia', 'Combinar cobertura do evento'] },
@@ -222,9 +222,12 @@
       version: 1, visao: true, nomes: (db.config.acessos?.usuarios || []).map((u) => u.nome),
       config: pega(db.config, ['redes', 'linhas', 'formatos', 'ministerios', 'prazoMinimoDias']),
       eventos: db.eventos, temas: db.temas, rotinas: db.rotinas || [], linksUteis: db.linksUteis || [], datasCustom: db.datasCustom, datasOcultas: db.datasOcultas, datasNotas: db.datasNotas || {},
+      metricas: db.metricas, publico: db.publico || {}, relNotas: db.relNotas || {},
+      meses: Object.fromEntries(Object.entries(db.meses || {}).map(([m, n]) => [m, pega(n, ['funcionou', 'naoFuncionou', 'proximos'])])),
       eventosComDemanda: [...new Set(db.demandas.filter((d) => d.eventoId && d.status !== 'Cancelada').map((d) => d.eventoId))],
-      posts: db.posts.filter((p) => p.status !== 'Cancelado').map((p) => pega(p, ['id', 'titulo', 'data', 'hora', 'redes', 'formato', 'status', 'linha', 'legenda', 'link', 'demandaId', 'eventoId', 'dataComemorativa'])),
-      demandas: db.demandas.filter((d) => ABERTAS.includes(d.status) || (d.status === 'Concluída' && (d.concluidaEm || '') >= U.addDias(U.hoje(), -120))).map((d) => pega(d, ['id', 'titulo', 'tipo', 'ministerio', 'ministerioOutro', 'solicitante', 'status', 'prazoPublicacao', 'solicitadoEm', 'criadoEm', 'objetivo', 'publico', 'vaiParaRedes', 'redes', 'formatos', 'textoBase', 'versiculo', 'tamanho', 'quantidade', 'material', 'localUso', 'links', 'concluidaEm', 'edicao', 'devocional', 'prazoAvisos', 'boletimFormato', 'ministeriosAvisos', 'avisos', 'perguntas', 'respostasPara', 'finalidade', 'vagas', 'ondeDivulgar', 'certModelo', 'certLocal', 'certEntrega', 'oficiante', 'pessoas', 'listaNomes', 'cargaHoraria', 'assinaturas', 'dataEvento', 'horaEvento', 'local', 'eventoId', 'check'])),
+      posts: db.posts.filter((p) => p.status !== 'Cancelado').map((p) => pega(p, ['id', 'titulo', 'data', 'hora', 'redes', 'formato', 'status', 'linha', 'legenda', 'link', 'demandaId', 'eventoId', 'dataComemorativa', 'metricas', 'metricasRede', 'qtdStories'])),
+      // todas as demandas (o relatório pode cobrir qualquer período); a lista da Nathalia abre nas abertas. Contato não vai.
+      demandas: db.demandas.map((d) => pega(d, ['id', 'avulsa', 'titulo', 'tipo', 'ministerio', 'ministerioOutro', 'solicitante', 'status', 'prazoPublicacao', 'solicitadoEm', 'criadoEm', 'objetivo', 'publico', 'vaiParaRedes', 'redes', 'formatos', 'textoBase', 'versiculo', 'tamanho', 'quantidade', 'material', 'localUso', 'links', 'concluidaEm', 'edicao', 'devocional', 'prazoAvisos', 'boletimFormato', 'ministeriosAvisos', 'avisos', 'perguntas', 'respostasPara', 'finalidade', 'vagas', 'ondeDivulgar', 'certModelo', 'certLocal', 'certEntrega', 'oficiante', 'pessoas', 'listaNomes', 'cargaHoraria', 'assinaturas', 'dataEvento', 'horaEvento', 'local', 'eventoId', 'check'])),
     };
   }
   let ultimaVisao = null;
@@ -262,8 +265,8 @@
         ${(d.links || []).length ? `<section class="cartao cartao-links"><h3>Links da entrega</h3>${linksHTML(d, false)}</section>` : ''}
         ${posts.length ? `<section class="cartao"><h3>Posts desta demanda</h3><ul class="lista-simples">${posts.map((p) => `<li><button class="link" data-acao="editar-post" data-id="${p.id}">${esc(p.titulo)}</button> <small class="mudo">${U.fmt(p.data)} · ${esc(p.status)}</small></li>`).join('')}</ul></section>` : ''}</div></div>`;
   }
-  const ACOES_LEITOR = ['mes', 'vista-cal', 'editar-post', 'sair', 'menu', 'fechar', 'copiar', 'ano-datas', 'cat-datas', 'ir-mes-datas'];
-  const ROTAS_LEITOR = ['painel', 'calendario', 'programacao', 'demandas', 'rotinas', 'links', 'publicacoes', 'datas'];
+  const ACOES_LEITOR = ['mes', 'vista-cal', 'editar-post', 'sair', 'menu', 'fechar', 'copiar', 'ano-datas', 'cat-datas', 'ir-mes-datas', 'imprimir', 'copiar-relatorio', 'periodo'];
+  const ROTAS_LEITOR = ['painel', 'calendario', 'programacao', 'demandas', 'rotinas', 'links', 'publicacoes', 'datas', 'relatorios'];
   const podeVer = (r) => !leitor || ROTAS_LEITOR.includes(r);
   const temDemanda = (evId) => (leitor ? (db.eventosComDemanda || []).includes(evId) : db.demandas.some((d) => d.eventoId === evId && d.status !== 'Cancelada'));
 
@@ -1455,7 +1458,7 @@
           <span class="atalhos">${atalhosPeriodo()}</span>`}
         <span class="espaco"></span><button class="btn" data-acao="copiar-relatorio">Copiar resumo em texto</button><button class="btn prim" data-acao="imprimir">Imprimir / salvar PDF</button>
       </div>
-      <p class="mudo nao-imprime nota">Os textos com fundo tracejado podem ser editados direto no relatório antes de imprimir.</p>
+      ${leitor ? '' : '<p class="mudo nao-imprime nota">Os textos com fundo tracejado podem ser editados direto no relatório antes de imprimir.</p>'}
       <div class="folha" id="relatorio">${f.tipo === 'mensal' ? relMensal(f.mes) : relConselho(per.ini, per.fim)}</div>`;
   }
   function periodoRel(f) {
@@ -1471,7 +1474,8 @@
     return `<button class="link" data-acao="periodo" data-ini="${mp}-01" data-fim="${U.addDias(U.hoje().slice(0, 7) + '-01', -1)}">mês passado</button> · <button class="link" data-acao="periodo" data-ini="${pi}" data-fim="${pf}">último trimestre</button> · <button class="link" data-acao="periodo" data-ini="${a}-01-01" data-fim="${a}-06-30">1º semestre</button> · <button class="link" data-acao="periodo" data-ini="${a}-01-01" data-fim="${a}-12-31">ano de ${a}</button> · <button class="link" data-acao="periodo" data-ini="${a - 1}-01-01" data-fim="${a - 1}-12-31">ano de ${a - 1}</button>`;
   }
   const cabRel = (titulo, sub) => `<header class="rel-cab"><div><h1>${esc(titulo)}</h1><p>${esc(sub)}</p></div><img src="assets/logo.svg" alt="Igreja Presbiteriana em Jardim Camburi"></header>`;
-  const editavel = (k, ph) => `<div class="editavel" contenteditable="true" data-rel="${esc(k)}" data-ph="${esc(ph)}">${esc(db.relNotas?.[k] || '')}</div>`;
+  const editavel = (k, ph) => (leitor ? (db.relNotas?.[k] ? `<div class="nota-rel pre">${esc(db.relNotas[k])}</div>` : '')
+    : `<div class="editavel" contenteditable="true" data-rel="${esc(k)}" data-ph="${esc(ph)}">${esc(db.relNotas?.[k] || '')}</div>`);
   function relMensal(mes) {
     const posts = db.posts.filter((p) => (p.data || '').startsWith(mes) && p.status === 'Publicado');
     const n = db.meses[mes] || {};
@@ -2086,7 +2090,7 @@
     $('#form-login').addEventListener('submit', async (e) => {
       e.preventDefault();
       const b = e.target.querySelector('button'); b.disabled = true; b.textContent = 'Abrindo…';
-      try { db = await Store.entrar($('#senha').value); leitor = Store.leitor; if (!leitor) migrarDemandas(); if (Store.cfgMigrar) await Store.salvarConfig(); const antiga = Store.copiaAntiga; if (leitor) estado.filtros.dem = { status: 'abertas', min: '', busca: '' }; montar(); if (!leitor && antiga) { localStorage.setItem('ipjc.copias.conferidas', String(Store.copiasAntigas().length)); const it = faltandoEm(antiga); if (it.length) setTimeout(() => mostrarRecuperacao(it, 'a cópia guardada neste aparelho com a senha anterior'), 300); }
+      try { db = await Store.entrar($('#senha').value); leitor = Store.leitor; if (!leitor) migrarDemandas(); if (Store.cfgMigrar) await Store.salvarConfig(); const antiga = Store.copiaAntiga; if (leitor) estado.filtros.dem = { status: 'abertas', min: '', busca: '' }; montar(); if (!leitor && Store.cfg?.token && localStorage.getItem('ipjc.visao.versao') !== VERSAO) publicarVisao(true).then(() => { if (db.config.acessos?.publicada) localStorage.setItem('ipjc.visao.versao', VERSAO); }); if (!leitor && antiga) { localStorage.setItem('ipjc.copias.conferidas', String(Store.copiasAntigas().length)); const it = faltandoEm(antiga); if (it.length) setTimeout(() => mostrarRecuperacao(it, 'a cópia guardada neste aparelho com a senha anterior'), 300); }
         if (db.precisaTrocarSenha) { location.hash = '#config'; setTimeout(() => alert('Bem-vinda! Primeiro passo: configure o GitHub e troque a senha provisória (em Configurações).'), 100); } }
       catch (err) { telaLogin(err.message); }
     });

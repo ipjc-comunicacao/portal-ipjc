@@ -129,7 +129,7 @@
       if (!dbRemoto && !dbLocal) {
         // Não é a senha principal: pode ser uma senha de visualização.
         const v = await this.abrirVisao(senha);
-        if (v) { this.leitor = v.nome; this.db = v.db; this.senha = null; this.cfg = { token: '' }; return this.db; }
+        if (v) { Migrar(v.db); this.leitor = v.nome; this.db = v.db; this.senha = null; this.cfg = { token: '' }; return this.db; }
         throw new Error('Senha incorreta.');
       }
       if (cfgSalva && !cfgAbriu && dbRemoto) {
