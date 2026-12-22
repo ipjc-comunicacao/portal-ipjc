@@ -9,7 +9,7 @@
   const STATUS_POST = ['Ideia', 'Em produção', 'Pronto', 'Agendado', 'Publicado', 'Cancelado'];
   const STATUS_DEM = ['Nova', 'Aguardando informações', 'Em produção', 'Concluída', 'Cancelada'];
   const ABERTAS = ['Nova', 'Aguardando informações', 'Em produção'];
-  const VERSAO = '22/12/2026 · início das métricas';
+  const VERSAO = '22/12/2026 · importação por rede';
 
   const TIPOS = {
     evento: { nome: 'Divulgação de programação', prod: ['Arte de divulgação (feed)', 'Versão para stories', 'Lembrete na véspera ou no dia', 'Combinar cobertura do evento'] },
@@ -873,7 +873,7 @@
     return `
       <div class="barra"><p class="mudo" style="margin:0">Os links que você usa sempre, num lugar só. Tocar no nome abre em outra aba.</p><span class="espaco"></span>${leitor ? '' : '<button class="btn prim" data-acao="novo-link-util">+ Novo link</button>'}</div>
       ${todos.length ? `<div class="lu-grade">${cats.map((c) => `<section class="cartao"><h3>${esc(c)}</h3><ul class="lu-lista">${todos.filter((l) => (l.categoria || 'Outros') === c).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')).map(item).join('')}</ul></section>`).join('')}</div>`
-      : `<section class="cartao vazio"><p>Nenhum link ainda.</p>${leitor ? '' : '<p class="mudo">Exemplos: pasta do Drive da comunicação, planilha de inscrições, Canva da igreja, formulário de pedidos.</p><button class="btn prim" data-acao="novo-link-util">+ Adicionar o primeiro link</button>'}</section>`}`;
+      : `<section class="cartao vazio"><p>Nenhum link ainda.</p>${leitor ? '' : '<p class="mudo">Exemplos: pasta do Drive da comunicação, planilha de inscrições, Canva da igreja, formulário de solicitações.</p><button class="btn prim" data-acao="novo-link-util">+ Adicionar o primeiro link</button>'}</section>`}`;
   }
   function editarLinkUtil(id) {
     const l = id ? linksUteis().find((x) => x.id === id) : { categoria: '' };
@@ -1111,7 +1111,7 @@
     // Demandas e manual de marca
     const dms = db.demandas.filter((d) => pedidoEm(d).startsWith(mes));
     const fora = dms.filter(foraDoPrazo).length;
-    if (fora) { atencao.push(`${fora} de ${dms.length} solicitações chegaram com menos de ${db.config.prazoMinimoDias} dias de antecedência.`); testar.push(`Relembrar os ministérios do prazo de ${db.config.prazoMinimoDias} dias, enviando o formulário de pedido pelo WhatsApp.`); }
+    if (fora) { atencao.push(`${fora} de ${dms.length} solicitações chegaram com menos de ${db.config.prazoMinimoDias} dias de antecedência.`); testar.push(`Relembrar os ministérios do prazo de ${db.config.prazoMinimoDias} dias, enviando o formulário de solicitação pelo WhatsApp.`); }
     const comEmoji = pub.filter((p) => U.temEmoji(p.legenda)).length;
     if (comEmoji) atencao.push(`${comEmoji} legendas publicadas têm emoji, o que o manual de marca pede para evitar.`);
 
@@ -1342,7 +1342,7 @@
           // Mês atual exportado do dia 1 até ontem/hoje: é o mês em andamento, entra marcado (reimporte no fim do mês para fechar).
           // Com o período informado, vale ele; sem período, o portal deduz pelas datas do arquivo.
           const ini = op.de ? (op.de <= mes + '-01' ? mes + '-01' : op.de) : d0, fim = op.ate ? (op.ate >= ult ? ult : op.ate) : d1;
-          const andamento = !total && mes === U.hoje().slice(0, 7) && ini === mes + '-01' && fim >= U.addDias(U.hoje(), -2) && fim < ult ? U.fmt(fim) : '';
+          const andamento = !total && mes === U.hoje().slice(0, 7) && ini === mes + '-01' && fim >= U.addDias(U.hoje(), -2) && fim < ult ? U.fmt(d1 < fim ? d1 : fim) : '';
           const parcial = !total && !andamento && (ini > mes + '-01' || fim < ult) ? `só de ${U.fmt(ini)} a ${U.fmt(fim)}` : '';
           R.conta.push({ mes, rede, campo: total ? 'seguidores' : campo, valor: Math.round(valor * 100) / 100, soma: !total, parcial, andamento });
         }
