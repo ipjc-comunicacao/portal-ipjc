@@ -9,7 +9,7 @@
   const STATUS_POST = ['Ideia', 'Em produção', 'Pronto', 'Agendado', 'Publicado', 'Cancelado'];
   const STATUS_DEM = ['Nova', 'Aguardando informações', 'Em produção', 'Concluída', 'Cancelada'];
   const ABERTAS = ['Nova', 'Aguardando informações', 'Em produção'];
-  const VERSAO = '22/12/2026 · confirmação do pedido';
+  const VERSAO = '22/12/2026 · solicitação no lugar de pedido';
 
   const TIPOS = {
     evento: { nome: 'Divulgação de programação', prod: ['Arte de divulgação (feed)', 'Versão para stories', 'Lembrete na véspera ou no dia', 'Combinar cobertura do evento'] },
@@ -36,7 +36,7 @@
   const nomeTipoCurto = (tipo) => (TIPOS[tipo]?.nome || tipo || 'Outro').split(' (')[0];
   const TIPOS_DIGITAIS = Object.keys(TIPOS).filter((k) => !TIPOS[k].fisico);
   const PROD_INICIO = ['Briefing completo recebido', 'Peça segue o manual de marca (cores, Poppins / Source Serif 4, versão correta do logo)', 'Texto revisado (ortografia, nomes, datas e horários)', 'Versículo conferido, em itálico, com referência por extenso'];
-  const PROD_DIGITAL = ['Legenda escrita (sem emojis)', 'Publicado ou agendado em todas as redes pedidas', 'Solicitante avisado com o link'];
+  const PROD_DIGITAL = ['Legenda escrita (sem emojis)', 'Publicado ou agendado em todas as redes solicitadas', 'Solicitante avisado com o link'];
   const PROD_FISICO = ['Solicitante avisado da entrega'];
   const checklistProducao = (tipo, d = {}) => [...PROD_INICIO.slice(0, 1), ...(TIPOS[tipo] || TIPOS.arte).prod, ...PROD_INICIO.slice(1), ...(ehFisico(tipo) || d.vaiParaRedes === 'Não' ? PROD_FISICO : PROD_DIGITAL)];
 
@@ -52,9 +52,9 @@
   const CAMPOS_DEM = [
     // 1. Pedido
     { k: 'titulo', l: 'Título da demanda', obrig: true, ph: 'Ex.: Divulgação do Retiro de Homens', g: 'pedido', larg: true },
-    { k: 'solicitante', l: 'Quem pediu', obrig: true, g: 'pedido' },
-    { k: 'contato', l: 'Contato de quem pediu', ph: 'WhatsApp ou e-mail', g: 'pedido' },
-    { k: 'solicitadoEm', l: 'Quando foi pedido', t: 'date', ajuda: 'Para pedidos antigos, a data em que chegaram. O prazo mínimo conta a partir dela.', g: 'pedido' },
+    { k: 'solicitante', l: 'Quem solicitou', obrig: true, g: 'pedido' },
+    { k: 'contato', l: 'Contato de quem solicitou', ph: 'WhatsApp ou e-mail', g: 'pedido' },
+    { k: 'solicitadoEm', l: 'Quando foi solicitado', t: 'date', ajuda: 'Para solicitações antigas, a data em que chegaram. O prazo mínimo conta a partir dela.', g: 'pedido' },
     { k: 'ministerio', l: 'Ministério / sociedade', t: 'select', obrig: true, opcoes: () => db.config.ministerios, g: 'pedido' },
     { k: 'ministerioOutro', l: 'Se "Outros", qual?', tipos: [], g: 'pedido' },
     // 2. Descrição
@@ -108,7 +108,7 @@
     { k: 'materiais', l: 'Materiais: fotos, logos, vídeos (onde estão?)', t: 'area', rows: 2, se: (v, tipo) => tipo !== 'certificado', g: 'conteudo', larg: true },
     { k: 'obs', l: 'Observações', t: 'area', rows: 2, g: 'conteudo', larg: true },
   ];
-  const GRUPOS_DEM = [['pedido', 'Pedido'], ['descricao', 'Descrição'], ['detalhes', 'Detalhes'], ['entrega', 'Entrega'], ['conteudo', 'Conteúdo da peça']];
+  const GRUPOS_DEM = [['pedido', 'Solicitação'], ['descricao', 'Descrição'], ['detalhes', 'Detalhes'], ['entrega', 'Entrega'], ['conteudo', 'Conteúdo da peça']];
 
   const opc = (f) => (typeof f.opcoes === 'function' ? f.opcoes() : f.opcoes);
   // Demandas digitais: "Precisa ir para as redes?" é obrigatório; o prazo de publicação só é obrigatório se a resposta for Sim.
@@ -553,12 +553,12 @@
         return `<a class="card-dem ${venc ? 'vencida' : ''}" href="#demandas/${d.id}">
           <div class="cd-topo">${UI.chip(d.status, UI.statusClasse(d.status))}<span class="tipo">${esc(TIPOS[d.tipo]?.nome || d.tipo)}</span></div>
           <strong>${esc(d.titulo)}</strong>
-          <span class="mudo">${esc(nomeMin(d))} · pedido por ${esc(d.solicitante)}</span>
+          <span class="mudo">${esc(nomeMin(d))} · solicitado por ${esc(d.solicitante)}</span>
           <span class="cd-prazo">${d.prazoPublicacao ? `${rotuloPrazo(d)} ${U.fmt(d.prazoPublicacao)} ${ABERTAS.includes(d.status) ? `(${dias < 0 ? `${-dias} dias atrasada` : dias === 0 ? 'hoje' : `em ${dias} dias`})` : ''}` : 'Sem prazo'}</span>
           ${falta.length && ABERTAS.includes(d.status) ? `<span class="falta">Faltam ${falta.length} informações</span>` : ''}
-          ${foraDoPrazo(d) ? '<span class="falta">Pedida fora do prazo mínimo</span>' : ''}
+          ${foraDoPrazo(d) ? '<span class="falta">Solicitada fora do prazo mínimo</span>' : ''}
           ${(d.links || []).length ? `<span class="cd-links">↗ ${d.links.length} ${d.links.length > 1 ? 'links' : 'link'}</span>` : ''}
-        </a>`; }).join('')}</div>` : '<p class="mudo">Nenhuma demanda aqui. Use "+ Nova demanda" quando chegar um pedido.</p>'}`;
+        </a>`; }).join('')}</div>` : '<p class="mudo">Nenhuma demanda aqui. Use "+ Nova demanda" quando chegar uma solicitação.</p>'}`;
   }
 
   function formDemanda(d, pre = {}) {
@@ -702,12 +702,12 @@
         ${d.status === 'Concluída' ? '' : `<div class="campo entrega-link"><label>Link do que foi entregue <small class="mudo">(opcional)</small></label>${(d.links || []).length ? `<small>Já ${d.links.length > 1 ? `há ${d.links.length} links` : 'há 1 link'} nesta demanda: ${d.links.map((l) => esc(l.rotulo)).join(', ')}.</small>` : ''}${formLinkHTML(d, 'link-entrega')}<small>Ex.: o link do formulário, a pasta no Drive com a arte, os PDFs dos certificados. Dá para adicionar mais links depois, na página da demanda.</small></div>`}`,
       rodape: `<span class="espaco"></span><button class="btn prim" data-acao="confirmar-entrega" data-id="${d.id}">Confirmar</button>` });
   }
-  // ================== CONFIRMAÇÃO DO PEDIDO (para mandar a quem pediu) ==================
+  // ================== CONFIRMAÇÃO DA SOLICITAÇÃO (para mandar a quem solicitou) ==================
   const FORA_CONFIRMACAO = ['titulo', 'solicitante', 'contato', 'solicitadoEm', 'ministerio', 'ministerioOutro', 'objetivo', 'prazoPublicacao', 'devocional', 'prazoAvisos', 'ministeriosAvisos'];
   function dadosConfirmacao(d) {
     const entregue = d.status === 'Concluída';
-    const cab = [['Demanda', d.titulo], ['Tipo', nomeTipoCurto(d.tipo)], ['Ministério / sociedade', nomeMin(d)], ['Quem pediu', d.solicitante], ['Contato', d.contato],
-      ['Pedido em', d.avulsa ? '' : U.fmt(pedidoEm(d), { ano: true })], [rotuloPrazo(d), d.prazoPublicacao ? U.fmt(d.prazoPublicacao, { ano: true }) : ''],
+    const cab = [['Demanda', d.titulo], ['Tipo', nomeTipoCurto(d.tipo)], ['Ministério / sociedade', nomeMin(d)], ['Quem solicitou', d.solicitante], ['Contato', d.contato],
+      ['Solicitado em', d.avulsa ? '' : U.fmt(pedidoEm(d), { ano: true })], [rotuloPrazo(d), d.prazoPublicacao ? U.fmt(d.prazoPublicacao, { ano: true }) : ''],
       ['Situação', entregue ? `Entregue em ${U.fmt(d.concluidaEm, { ano: true })}` : d.status === 'Nova' ? 'Recebida' : d.status]].filter(([, v]) => v);
     const det = camposDoTipo(d.tipo, d).filter((f) => !FORA_CONFIRMACAO.includes(f.k)).map((f) => [f.l, d[f.k] == null ? '' : valorCampo(f, d[f.k], d)]).filter(([, v]) => v !== '' && v != null && String(v).trim());
     return { entregue, cab, det, links: (d.links || []).filter((l) => l && l.url) };
@@ -718,22 +718,22 @@
     return `
       <div class="barra nao-imprime"><a class="btn" href="#demandas/${d.id}">‹ Voltar à demanda</a><span class="espaco"></span>
         <button class="btn" data-acao="copiar-confirmacao" data-id="${d.id}">Copiar para WhatsApp</button><button class="btn prim" data-acao="imprimir">Imprimir / salvar PDF</button></div>
-      <p class="mudo nao-imprime nota">Resumo do que foi pedido, para mandar a quem pediu como confirmação. O checklist de produção não entra, e o contato não vai no texto do WhatsApp.</p>
+      <p class="mudo nao-imprime nota">Resumo do que foi solicitado, para mandar a quem solicitou como confirmação. O checklist de produção não entra, e o contato não vai no texto do WhatsApp.</p>
       <div class="folha" id="relatorio">
-        ${cabRel(entregue ? 'Pedido entregue' : 'Confirmação de pedido', `Comunicação IPJC · ${U.fmt(U.hoje(), { ano: true })}`)}
-        <section><h2>Pedido</h2>${linhas(cab)}</section>
+        ${cabRel(entregue ? 'Solicitação entregue' : 'Confirmação de solicitação', `Comunicação IPJC · ${U.fmt(U.hoje(), { ano: true })}`)}
+        <section><h2>Solicitação</h2>${linhas(cab)}</section>
         ${d.objetivo ? `<section><h2>Descrição</h2><p class="pre">${esc(d.objetivo)}</p></section>` : ''}
         ${det.length ? `<section><h2>Detalhes informados</h2>${linhas(det)}</section>` : ''}
         ${entregue || links.length ? `<section><h2>${entregue ? 'Entrega' : 'Links'}</h2>${entregue ? `<p>Entregue em <b>${U.fmt(d.concluidaEm, { ano: true })}</b>.</p>` : ''}${links.length ? `<ul>${links.map((l) => `<li><a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.rotulo || 'Link')}</a> <small class="mudo conf-url">${esc(l.url)}</small></li>`).join('')}</ul>` : ''}</section>` : ''}
-        <p class="mudo nota">Se alguma informação estiver diferente do combinado, avise a Comunicação. Pedidos novos devem chegar com pelo menos ${db.config.prazoMinimoDias} dias de antecedência.</p>
+        <p class="mudo nota">Se alguma informação estiver diferente do combinado, avise a Comunicação. Novas solicitações devem chegar com pelo menos ${db.config.prazoMinimoDias} dias de antecedência.</p>
       </div>`;
   }
   function textoConfirmacao(d) {
     const { entregue, cab, det, links } = dadosConfirmacao(d);
     const pal = (d.solicitante || '').trim().split(/\s+/).filter(Boolean);
     const nome = /^(pr|pra|rev|revda?|presb|di[aá]c|irm[aã]o?|dr|dra|sr|sra|miss)\.?$/i.test(pal[0] || '') ? pal.slice(0, 2).join(' ') : pal[0] || '';
-    const L = [`*${entregue ? 'Pedido entregue' : 'Confirmação de pedido'} · Comunicação IPJC*`, '',
-      entregue ? `Olá${nome ? ', ' + nome : ''}! Seu pedido foi entregue. Segue o resumo:` : `Olá${nome ? ', ' + nome : ''}! Recebemos seu pedido. Confira se está tudo certo:`, ''];
+    const L = [`*${entregue ? 'Solicitação entregue' : 'Confirmação de solicitação'} · Comunicação IPJC*`, '',
+      entregue ? `Olá${nome ? ', ' + nome : ''}! Sua solicitação foi entregue. Segue o resumo:` : `Olá${nome ? ', ' + nome : ''}! Recebemos sua solicitação. Confira se está tudo certo:`, ''];
     cab.filter(([k]) => k !== 'Contato').forEach(([k, v]) => L.push(`*${k}:* ${v}`));
     if (d.objetivo) L.push('', '*Descrição:*', d.objetivo.trim());
     if (det.length) { L.push('', '*Detalhes:*'); det.forEach(([k, v]) => L.push(String(v).includes('\n') ? `• ${k}:\n${v}` : `• ${k}: ${v}`)); }
@@ -750,7 +750,7 @@
     const ev = d.eventoId && db.eventos.find((e) => e.id === d.eventoId);
     return `
       <div class="barra"><a class="btn" href="#demandas">‹ Demandas</a><span class="espaco"></span>
-        <a class="btn" href="#demandas/${d.id}/confirmacao">Confirmação do pedido</a>
+        <a class="btn" href="#demandas/${d.id}/confirmacao">Confirmação da solicitação</a>
         <button class="btn" data-acao="cobrar-info" data-id="${d.id}">${falta.length ? 'Pedir o que falta (WhatsApp)' : 'Copiar resumo'}</button>
         <button class="btn perigo" data-acao="excluir-demanda" data-id="${d.id}">Excluir</button><button class="btn" data-acao="editar-demanda" data-id="${d.id}">Editar</button>
         ${fisico || vaiRedes(d) === 'Não' ? `<button class="btn" data-acao="post-de-demanda" data-id="${d.id}">+ Post de divulgação</button>` : `<button class="btn${ABERTAS.includes(d.status) ? '' : ' prim'}" data-acao="post-de-demanda" data-id="${d.id}">+ Post para esta demanda</button>`}
@@ -758,7 +758,7 @@
       ${d.tipo === 'boletim' ? boletimHTML(d) : ''}
       <div class="grade-2 larga-esq">
         <section class="cartao">
-          <div class="cd-topo">${UI.chip(d.status, UI.statusClasse(d.status))}<span class="tipo">${esc(t.nome)}</span>${foraDoPrazo(d) ? UI.chip(`pedida com menos de ${db.config.prazoMinimoDias} dias`, 'alerta') : ''}</div>
+          <div class="cd-topo">${UI.chip(d.status, UI.statusClasse(d.status))}<span class="tipo">${esc(t.nome)}</span>${foraDoPrazo(d) ? UI.chip(`solicitada com menos de ${db.config.prazoMinimoDias} dias`, 'alerta') : ''}</div>
           <h2>${esc(d.titulo)}</h2>
           <p class="mudo">${esc(nomeMin(d))} · pedido por ${esc(d.solicitante)}${d.contato ? ' (' + esc(d.contato) + ')' : ''} em ${U.fmt(pedidoEm(d), { ano: true })}</p>
           ${ev ? `<p>Evento da agenda: <strong>${U.fmt(ev.data)}</strong> – ${esc(ev.titulo)}</p>` : ''}
@@ -1107,7 +1107,7 @@
     // Demandas e manual de marca
     const dms = db.demandas.filter((d) => pedidoEm(d).startsWith(mes));
     const fora = dms.filter(foraDoPrazo).length;
-    if (fora) { atencao.push(`${fora} de ${dms.length} pedidos chegaram com menos de ${db.config.prazoMinimoDias} dias de antecedência.`); testar.push(`Relembrar os ministérios do prazo de ${db.config.prazoMinimoDias} dias, enviando o formulário de pedido pelo WhatsApp.`); }
+    if (fora) { atencao.push(`${fora} de ${dms.length} solicitações chegaram com menos de ${db.config.prazoMinimoDias} dias de antecedência.`); testar.push(`Relembrar os ministérios do prazo de ${db.config.prazoMinimoDias} dias, enviando o formulário de pedido pelo WhatsApp.`); }
     const comEmoji = pub.filter((p) => U.temEmoji(p.legenda)).length;
     if (comEmoji) atencao.push(`${comEmoji} legendas publicadas têm emoji, o que o manual de marca pede para evitar.`);
 
@@ -1595,12 +1595,12 @@
       <section><h2>Demandas</h2>
         <p>${dems.length ? `Foram recebidas <b>${dems.length}</b> ${dems.length === 1 ? 'demanda' : 'demandas'} no período${foraPrazo ? `, ${foraPrazo === 1 ? 'sendo que' : 'das quais'} <b>${foraPrazo}</b> ${foraPrazo === 1 ? 'chegou' : 'chegaram'} com menos de ${db.config.prazoMinimoDias} dias de antecedência` : ''}.` : 'Nenhuma demanda recebida no período.'}
           ${ent.length ? ` ${ent.length === 1 ? 'Foi entregue' : 'Foram entregues'} <b>${ent.length}</b> ${ent.length === 1 ? 'item' : 'itens'}: ${conta(ent, (d) => nomeTipoCurto(d.tipo)).map(([t, n]) => `${esc(t.toLowerCase())} (${n})`).join(', ')}.` : ''}</p>
-        ${lista.length ? `<h3>Demandas do período</h3>${tab(['Demanda', 'Ministério', 'Pedido em', 'Situação'], lista.map((d) => {
+        ${lista.length ? `<h3>Demandas do período</h3>${tab(['Demanda', 'Ministério', 'Solicitado em', 'Situação'], lista.map((d) => {
           const entregue = d.status === 'Concluída';
-          const resumo = [nomeTipoCurto(d.tipo), (d.objetivo || d.textoBase || '').replace(/\s+/g, ' ').trim(), d.quantidade ? `quantidade: ${d.quantidade}` : '', foraDoPrazo(d) ? 'pedida fora do prazo mínimo' : ''].filter(Boolean);
+          const resumo = [nomeTipoCurto(d.tipo), (d.objetivo || d.textoBase || '').replace(/\s+/g, ' ').trim(), d.quantidade ? `quantidade: ${d.quantidade}` : '', foraDoPrazo(d) ? 'solicitada fora do prazo mínimo' : ''].filter(Boolean);
           const curto = (t) => (t.length > 140 ? t.slice(0, 137).replace(/\s\S*$/, '') + '…' : t);
           const situacao = entregue ? `<b>Entregue</b> ${U.fmt(d.concluidaEm)}` : `${esc(d.status)}${d.prazoPublicacao ? `<br><small class="mudo">${esc(rotuloPrazo(d).toLowerCase())} ${U.fmt(d.prazoPublicacao)}</small>` : ''}`;
-          return [`<b>${esc(d.titulo)}</b><br><small class="mudo">${resumo.map((t) => esc(curto(t))).join(' · ')}</small>` + linksRel(d), esc(nomeMin(d)), `<span class="nw">${d.avulsa ? '<small class="mudo">sem pedido formal</small>' : U.fmt(pedidoEm(d))}</span>`, `<span class="nw">${situacao}</span>`];
+          return [`<b>${esc(d.titulo)}</b><br><small class="mudo">${resumo.map((t) => esc(curto(t))).join(' · ')}</small>` + linksRel(d), esc(nomeMin(d)), `<span class="nw">${d.avulsa ? '<small class="mudo">sem solicitação formal</small>' : U.fmt(pedidoEm(d))}</span>`, `<span class="nw">${situacao}</span>`];
         }))}` : ''}
         ${(() => { const pm = {}; [...dems, ...ent].forEach((d) => { const m = nomeMin(d); pm[m] = pm[m] || { rec: new Set(), ent: new Set() }; if (dems.includes(d)) pm[m].rec.add(d.id); if (ent.includes(d)) pm[m].ent.add(d.id); });
           return Object.keys(pm).length ? `<h3>Por ministério e sociedade</h3>${tab(['Ministério', 'n:Recebidas', 'n:Entregues'], Object.entries(pm).sort((a, b) => b[1].rec.size + b[1].ent.size - a[1].rec.size - a[1].ent.size).map(([m, v]) => [esc(m), String(v.rec.size), String(v.ent.size)]))}` : ''; })()}
@@ -1609,7 +1609,7 @@
 
       <section><h2>Destaques</h2>${tabelaPosts(posts, 5)}${editavel(k + ':destaques', 'Comente os destaques: campanhas, coberturas, retorno da igreja…')}</section>
       ${meses.some((m) => db.meses[m] && (db.meses[m].funcionou || db.meses[m].naoFuncionou)) ? `<section><h2>Aprendizados registrados</h2>${meses.filter((m) => db.meses[m] && (db.meses[m].funcionou || db.meses[m].naoFuncionou)).map((m) => `<h3>${U.nomeMesCap(m)}</h3>${db.meses[m].funcionou ? `<p class="pre"><b>Deu certo:</b> ${esc(db.meses[m].funcionou)}</p>` : ''}${db.meses[m].naoFuncionou ? `<p class="pre"><b>A melhorar:</b> ${esc(db.meses[m].naoFuncionou)}</p>` : ''}`).join('')}</section>` : ''}
-      <section><h2>Próximos passos e pedidos ao Conselho</h2>${editavel(k + ':proximos', 'Planos para o próximo período, necessidades (equipamentos, voluntários, aprovações)…')}</section>
+      <section><h2>Próximos passos e solicitações ao Conselho</h2>${editavel(k + ':proximos', 'Planos para o próximo período, necessidades (equipamentos, voluntários, aprovações)…')}</section>
       <section class="quebra"><h2>Anexo: publicações do período</h2>${posts.length ? (() => {
         const lin = [...posts].sort((a, b) => a.data.localeCompare(b.data)).map((p) => { const ls = linksPost(p), al = alcanceDe(p), en = engaj(p);
           return [`<span class="nw">${U.fmt(p.data)}</span>`, (ls.length ? `<a href="${esc(ls[0].u)}" target="_blank" rel="noopener">${esc(p.titulo)}</a>` : esc(p.titulo)) + (ls.length > 1 ? ` <small>${ls.slice(1).map((l) => `<a href="${esc(l.u)}" target="_blank" rel="noopener">${esc(l.rede)}</a>`).join(' · ')}</small>` : ''), esc(p.linha || ''), esc((p.redes || []).join(', ')), esc(p.formato || ''), al == null ? '—' : U.num(al), al == null && !en ? '—' : U.num(en)]; });
@@ -1655,7 +1655,7 @@
           <textarea id="rev-texto" rows="8" placeholder="Cole a legenda aqui…"></textarea><div id="rev-saida" class="revisor"></div></section>
         <section class="cartao"><h3>Checklist antes de publicar</h3><ul class="checklist">${pre.map((i, n) => `<li><label class="check"><input type="checkbox" id="pre${n}"> ${esc(i)}</label></li>`).join('')}</ul><button class="link" data-acao="limpar-checks">Limpar marcações</button></section>
       </div>
-      <section class="cartao"><h3>O que perguntar em cada tipo de demanda</h3><p class="mudo">Escolha o tipo e copie o formulário para mandar no WhatsApp para quem fez o pedido.</p>
+      <section class="cartao"><h3>O que perguntar em cada tipo de demanda</h3><p class="mudo">Escolha o tipo e copie o formulário para mandar no WhatsApp para quem fez a solicitação.</p>
         <div class="barra"><select id="tipo-whats">${tiposAtivos().map(([k, t]) => `<option value="${k}">${esc(t.nome)}</option>`).join('')}</select><button class="btn prim" data-acao="copiar-whats">Copiar formulário</button></div>
         <pre class="whats" id="prev-whats">${esc(textoWhats('evento'))}</pre></section>
       <section class="cartao"><h3>Manual de marca: consulta rápida</h3>
@@ -1704,9 +1704,9 @@
         <p class="mudo">O ícone da IPJC aparece na tela do celular e o portal abre em tela cheia, como um aplicativo. Para não digitar a senha toda vez, deixe o gerenciador de senhas do celular salvá-la no primeiro acesso.</p></section>
       <section class="cartao"><h3>Listas do portal</h3>
         <form id="form-cfg" class="form-grade">
-          ${lista('ministerios', 'Ministérios e sociedades', 'Um por linha. Deixe "Outros" na lista para pedidos de grupos não listados.')}
+          ${lista('ministerios', 'Ministérios e sociedades', 'Um por linha. Deixe "Outros" na lista para solicitações de grupos não listados.')}
           ${lista('linhas', 'Linhas editoriais')}${lista('formatos', 'Formatos')}${lista('redes', 'Redes')}
-          ${UI.campo({ k: 'prazoMinimoDias', l: 'Antecedência mínima para pedidos (dias)', t: 'number' }, cf.prazoMinimoDias)}
+          ${UI.campo({ k: 'prazoMinimoDias', l: 'Antecedência mínima para solicitações (dias)', t: 'number' }, cf.prazoMinimoDias)}
         </form><div class="acoes-form"><button class="btn prim" data-acao="salvar-cfg">Salvar listas</button></div></section>`;
   }
 
@@ -1797,13 +1797,13 @@
     'nova-demanda': () => { UI.fechar(); location.hash = '#demandas/nova'; },
     'menu-novo': () => UI.modal({ titulo: 'Criar', corpo: `<div class="menu-novo">
         <button class="btn prim" data-acao="novo-post">Post no calendário</button>
-        <button class="btn" data-acao="nova-demanda">Demanda (pedido de ministério)</button>
+        <button class="btn" data-acao="nova-demanda">Demanda (solicitação de ministério)</button>
         <button class="btn" data-acao="producao-avulsa">Registrar algo já feito (arte, material…)</button>
         <button class="btn" data-acao="novo-evento">Programação da igreja</button></div>` }),
     instalar: async () => { if (!window._instalar) return; window._instalar.prompt(); await window._instalar.userChoice; window._instalar = null; render(); },
     'editar-demanda': (el) => { const d = db.demandas.find((x) => x.id === el.dataset.id); $('#conteudo').innerHTML = formDemanda(d); },
     'salvar-demanda': salvarDemanda,
-    'producao-avulsa': () => { UI.fechar(); UI.modal({ titulo: 'Registrar algo já feito', corpo: `<p class="mudo">Para artes, materiais ou slides feitos sem um pedido formal. Entram no relatório do Conselho como entregues.</p>
+    'producao-avulsa': () => { UI.fechar(); UI.modal({ titulo: 'Registrar algo já feito', corpo: `<p class="mudo">Para artes, materiais ou slides feitos sem uma solicitação formal. Entram no relatório do Conselho como entregues.</p>
       <form id="form-avulsa" class="form-grade">
         ${UI.campo({ k: 'titulo', l: 'O que foi feito', obrig: true, ph: 'Ex.: Arte para o grupo de WhatsApp da UMP', classe: 'larg' })}
         ${UI.campo({ k: 'tipo', l: 'Tipo', t: 'select', vazio: false, opcoes: tiposAtivos().map(([k]) => ({ v: k, l: nomeTipoCurto(k) })) }, 'arte')}
