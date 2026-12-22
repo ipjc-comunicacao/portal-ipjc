@@ -9,7 +9,7 @@
   const STATUS_POST = ['Ideia', 'Em produção', 'Pronto', 'Agendado', 'Publicado', 'Cancelado'];
   const STATUS_DEM = ['Nova', 'Aguardando informações', 'Em produção', 'Concluída', 'Cancelada'];
   const ABERTAS = ['Nova', 'Aguardando informações', 'Em produção'];
-  const VERSAO = '22/12/2026 · público só com gênero';
+  const VERSAO = '22/12/2026 · relatório explicado';
 
   const TIPOS = {
     evento: { nome: 'Divulgação de programação', prod: ['Arte de divulgação (feed)', 'Versão para stories', 'Lembrete na véspera ou no dia', 'Combinar cobertura do evento'] },
@@ -153,6 +153,29 @@
     YouTube: [['seguidores', 'Inscritos (fim do mês)'], ['novosSeguidores', 'Novos inscritos'], ['visualizacoes', 'Visualizações'], ['horas', 'Horas assistidas'], ['aoVivo', 'Pico de pessoas ao vivo']],
     Spotify: [['seguidores', 'Seguidores (fim do mês)'], ['novosSeguidores', 'Novos seguidores'], ['reproducoes', 'Reproduções'], ['ouvintes', 'Ouvintes']],
   };
+  // O que cada número quer dizer, em linguagem simples (aparece junto da métrica nos relatórios)
+  const EXPLICA = {
+    seguidores: 'Pessoas que seguem o perfil no fim do período.',
+    novosSeguidores: 'Pessoas que começaram a seguir no período.',
+    deixaramDeSeguir: 'Pessoas que deixaram de seguir no período.',
+    stories: 'Quantidade de stories publicados.',
+    alcance: 'Pessoas diferentes que viram algum conteúdo nosso, pelo menos uma vez. Cada pessoa conta uma vez só.',
+    'Facebook:alcance': 'Pessoas diferentes que viram algum conteúdo da página, pelo menos uma vez. Cada pessoa conta uma vez só.',
+    visualizacoes: 'Quantas vezes nossos conteúdos apareceram na tela. A mesma pessoa pode ver várias vezes, por isso é maior que o alcance.',
+    interacoes: 'Curtidas, comentários, compartilhamentos, salvamentos e respostas. Mostra quem não só viu, mas reagiu.',
+    'Facebook:interacoes': 'Reações, comentários e compartilhamentos. Mostra quem não só viu, mas reagiu.',
+    visitasPerfil: 'Vezes em que alguém abriu o perfil para saber mais sobre a igreja.',
+    'Facebook:visitasPerfil': 'Vezes em que alguém abriu a página para saber mais sobre a igreja.',
+    cliquesLink: 'Cliques no link do perfil (inscrições, formulários, site).',
+    'YouTube:seguidores': 'Pessoas inscritas no canal no fim do período.',
+    'YouTube:novosSeguidores': 'Pessoas que se inscreveram no canal no período.',
+    'YouTube:visualizacoes': 'Quantas vezes os vídeos e cultos foram assistidos.',
+    horas: 'Tempo total assistido, somando todas as pessoas.',
+    aoVivo: 'Maior número de pessoas assistindo ao mesmo tempo numa transmissão.',
+    reproducoes: 'Quantas vezes os episódios foram ouvidos.',
+    ouvintes: 'Pessoas diferentes que ouviram algum episódio.',
+  };
+  const explica = (rede, c) => EXPLICA[rede + ':' + c] || EXPLICA[c] || '';
   const camposMet = (rede) => MET_REDES[rede] || [['seguidores', 'Seguidores (fim do mês)'], ['alcance', 'Alcance'], ['visualizacoes', 'Visualizações'], ['interacoes', 'Interações']];
 
   // ================== HELPERS DE DADOS ==================
@@ -1534,7 +1557,7 @@
         ${db.config.redes.map((r) => { const v = reg(r, mes).seguidores; const d = v !== '' && v != null && reg(r, ant).seguidores ? v - reg(r, ant).seguidores : null; return `<div class="kpi"><strong>${U.num(v)}</strong><span>${r === 'YouTube' ? 'inscritos' : 'seguidores'} no ${esc(r)}${d != null ? ` (${d >= 0 ? '+' : ''}${U.num(d)})` : ''}</span></div>`; }).join('')}
       </div>${notaSeguidores(mes, mes)}</section>
       <section><h2>Métricas por rede</h2>${db.config.redes.map((r) => `<h3>${esc(r)}</h3><table class="tabela"><thead><tr><th>Métrica</th><th class="n">${esc(U.nomeMes(ant))}</th><th class="n">${esc(U.nomeMes(mes))}</th><th class="n">Variação</th></tr></thead><tbody>
-        ${camposMet(r).map(([k, l]) => `<tr><td>${esc(l)}</td><td class="n">${U.num(reg(r, ant)[k])}</td><td class="n"><b>${U.num(reg(r, mes)[k])}</b></td>${linhaVar(reg(r, mes)[k], reg(r, ant)[k])}</tr>`).join('')}</tbody></table>`).join('')}</section>
+        ${camposMet(r).map(([k, l]) => `<tr><td>${esc(l)}${explica(r, k) ? `<br><small class="mudo explica">${esc(explica(r, k))}</small>` : ''}</td><td class="n">${U.num(reg(r, ant)[k])}</td><td class="n"><b>${U.num(reg(r, mes)[k])}</b></td>${linhaVar(reg(r, mes)[k], reg(r, ant)[k])}</tr>`).join('')}</tbody></table>`).join('')}</section>
       <section class="quebra"><h2>Evolução de seguidores (6 meses)</h2><div class="graficos">${db.config.redes.map((r) => UI.barras(ultimos.map((m) => ({ rotulo: U.MESES[+m.slice(5) - 1].slice(0, 3), dica: U.nomeMes(m), valor: reg(r, m).seguidores })), { titulo: r, altura: 140 })).join('')}</div></section>
       <section><h2>Posts com melhor desempenho</h2>${tabelaPosts(posts, 5)}</section>
       ${resumoPorChave(posts) ? `<section><h2>O que funcionou melhor</h2>${resumoPorChave(posts)}</section>` : ''}
@@ -1546,16 +1569,30 @@
   // Links de um post, com o nome da rede de cada um (para clicar no relatório).
   const linksPost = (p) => String(p.link || '').split(/[\s,;]+/).filter((u) => /^https?:\/\//.test(u)).map((u) => ({ u, rede: /instagram/.test(u) ? 'Instagram' : /facebook|fb\./.test(u) ? 'Facebook' : /youtu/.test(u) ? 'YouTube' : /spotify/.test(u) ? 'Spotify' : 'Link' }));
   const alcanceDe = (p) => { const a = Number(p.metricas?.alcance), v = Number(p.metricas?.visualizacoes); return a > 0 ? a : v > 0 ? v : null; };
+  // Cartão de uma métrica: número, nome e o que ele quer dizer
+  function cartaoMet(valor, nome, texto, detalhe = '') {
+    return `<div class="met" data-texto="${esc(`- ${nome}: ${valor.replace(/<[^>]+>/g, '')}${detalhe ? ` (${detalhe})` : ''}${texto ? ` — ${texto}` : ''}`)}"><strong>${valor}</strong><b>${esc(nome)}</b>${texto ? `<p>${esc(texto)}</p>` : ''}${detalhe ? `<small class="mudo">${esc(detalhe)}</small>` : ''}</div>`;
+  }
+  const pct = (v) => String(Math.round(Number(v) * 10) / 10).replace('.', ',') + '%';
+  // Barras horizontais simples (uma cor só; o rótulo e o número ficam escritos ao lado)
+  const barrasPub = (itens, max) => `<div class="pb-barras">${itens.map(([n, v]) => `<div class="pb-linha" data-texto="${esc(`  ${n}: ${pct(v)}`)}"><span class="pb-nome">${esc(n)}</span><span class="pb-trilho"><i style="width:${Math.max(2, Number(v) / max * 100)}%"></i></span><span class="pb-v">${pct(v)}</span></div>`).join('')}</div>`;
   function publicoHTML() {
-    const pub = db.publico || {}, redes = Object.keys(pub);
+    const pub = db.publico || {}, redes = [...db.config.redes.filter((r) => pub[r]), ...Object.keys(pub).filter((r) => !db.config.redes.includes(r))].filter((r) => pub[r] && ((pub[r].cidades || []).length || (pub[r].idade || []).length || pub[r].genero));
     if (!redes.length) return '';
-    return redes.map((r) => { const x = pub[r]; const tot = x.idade.reduce((s, [, w, m]) => s + (Number(w) || 0) + (Number(m) || 0), 0) || 100;
-      const mulheres = x.idade.reduce((s, [, w]) => s + (Number(w) || 0), 0);
-      return `<h3>${esc(r)} <small class="mudo">dados de ${U.fmt(x.atualizadoEm, { ano: true })}</small></h3>
-        ${x.cidades.length ? `<p><b>Principais cidades:</b> ${x.cidades.slice(0, 5).map(([c, v]) => `${esc(c)} (${String(v).replace('.', ',')}%)`).join(', ')}.</p>` : ''}
-        ${!x.idade.length && x.genero ? `<p><b>Gênero:</b> ${String(x.genero[0]).replace('.', ',')}% mulheres e ${String(x.genero[1]).replace('.', ',')}% homens.</p>` : ''}
-        ${x.idade.length ? `<p><b>Gênero:</b> ${Math.round(mulheres / tot * 100)}% mulheres e ${100 - Math.round(mulheres / tot * 100)}% homens.</p>
-        <table class="tabela compacta"><thead><tr><th>Faixa etária</th><th class="n">Mulheres</th><th class="n">Homens</th><th class="n">Total</th></tr></thead><tbody>${x.idade.map(([f, w, m]) => `<tr><td>${esc(f)}</td><td class="n">${String(w).replace('.', ',')}%</td><td class="n">${String(m).replace('.', ',')}%</td><td class="n"><b>${String(Math.round(((Number(w) || 0) + (Number(m) || 0)) * 10) / 10).replace('.', ',')}%</b></td></tr>`).join('')}</tbody></table>` : ''}`; }).join('');
+    const cartoes = redes.map((r) => { const x = pub[r]; const idade = x.idade || [];
+      let mul = null; if (idade.length) { const tot = idade.reduce((s, [, w, m]) => s + (Number(w) || 0) + (Number(m) || 0), 0) || 100; mul = idade.reduce((s, [, w]) => s + (Number(w) || 0), 0) / tot * 100; } else if (x.genero) mul = Number(x.genero[0]);
+      const faixas = idade.map(([f, w, m]) => [f, (Number(w) || 0) + (Number(m) || 0)]); const maxF = Math.max(...faixas.map((f) => f[1]), 1);
+      const principal = faixas.length ? faixas.reduce((a, b) => (b[1] > a[1] ? b : a)) : null;
+      const cid = (x.cidades || []).slice(0, 5); const pais = (x.paises || [])[0];
+      return `<div class="pub-rede"><h3>${esc(r)} <small class="mudo">dados de ${U.fmt(x.atualizadoEm, { ano: true })}</small></h3>
+        ${mul != null ? `<div class="pb-bloco"><b class="pb-tit">Gênero</b><p class="pb-ajuda" data-texto="">Quem segue o perfil, por gênero.</p>
+          <div class="pb-genero" data-texto="${esc(`Gênero: ${pct(mul)} mulheres e ${pct(100 - mul)} homens.`)}"><span class="pb-m" style="width:${mul}%"></span><span class="pb-h" style="width:${100 - mul}%"></span></div>
+          <div class="pb-leg"><span><i class="pb-m"></i>Mulheres <b>${pct(mul)}</b></span><span><i class="pb-h"></i>Homens <b>${pct(100 - mul)}</b></span></div></div>` : ''}
+        ${faixas.length ? `<div class="pb-bloco"><b class="pb-tit">Idade</b><p class="pb-ajuda" data-texto="${esc(`Idade (maior grupo: ${principal[0]} anos):`)}">A maior parte tem entre <b>${esc(principal[0])} anos</b>.</p>${barrasPub(faixas.map(([f, v]) => [f + ' anos', v]), maxF)}</div>` : ''}
+        ${cid.length ? `<div class="pb-bloco"><b class="pb-tit">Principais cidades</b><p class="pb-ajuda" data-texto="Principais cidades:">De onde são as pessoas que seguem.</p>${barrasPub(cid, Math.max(...cid.map((c) => Number(c[1])), 1))}</div>` : ''}
+        ${pais ? `<p class="pb-ajuda" data-texto="${esc(`${pct(pais[1])} no ${pais[0]}.`)}"><b>${pct(pais[1])}</b> estão no ${esc(pais[0])}${(x.paises || []).length > 1 ? `; os demais, em ${(x.paises || []).slice(1, 3).map((p) => esc(p[0])).join(', ')} e outros países` : ''}.</p>` : ''}
+      </div>`; });
+    return `<div class="pub-redes">${cartoes.join('')}</div>`;
   }
   function relConselho(ini, fim) {
     const dentro = (d) => d && d >= ini && d <= fim;
@@ -1605,7 +1642,8 @@
       if (!campos.length) return '';
       const porMes = meses.length > 1 && meses.length <= 6;
       const cab = ['Métrica', ...(porMes ? meses.map((m) => 'n:' + U.MESES[+m.slice(5) - 1].slice(0, 3)) : []), 'n:' + (meses.length > 1 ? 'Total' : U.nomeMes(mesIni))];
-      return `<h3>${esc(r)}</h3>` + tab(cab, campos.map(([c, l]) => { const vs = meses.map((m) => reg(r, m)[c]); const tot = vs.filter(temNum).reduce((a, b) => a + Number(b), 0); return [esc(l), ...(porMes ? vs.map((v) => U.num(v)) : []), `<b>${U.num(Math.round(tot * 10) / 10)}</b>`]; }));
+      return `<h3>${esc(r)}</h3><div class="mets">${campos.map(([c, l]) => { const vs = meses.map((m) => reg(r, m)[c]); const tot = vs.filter(temNum).reduce((a, b) => a + Number(b), 0);
+        return cartaoMet(U.num(Math.round(tot * 10) / 10), l, explica(r, c), porMes ? meses.map((m, i) => `${U.MESES[+m.slice(5) - 1].slice(0, 3)} ${U.num(vs[i])}`).join(' · ') : ''); }).join('')}</div>`;
     };
     // Assuntos tratados
     const porLinha = {}; posts.forEach((p) => { const l = p.linha || '(sem linha editorial definida)'; (porLinha[l] = porLinha[l] || []).push(p); });
@@ -1684,8 +1722,9 @@
   function textoRelatorio() {
     const el = $('#relatorio'); if (!el) return '';
     const linhas = [];
-    el.querySelectorAll('h1,h2,h3,p,.kpi,tr,.editavel').forEach((n) => {
-      if (n.closest('details')) return;
+    el.querySelectorAll('h1,h2,h3,p,.kpi,tr,.editavel,[data-texto]').forEach((n) => {
+      if (n.matches('[data-texto]')) { if (n.dataset.texto && !n.parentElement.closest('[data-texto]')) linhas.push(n.dataset.texto); return; }
+      if (n.closest('details') || n.closest('[data-texto]')) return;
       if (n.matches('.kpi')) linhas.push(`• ${n.querySelector('strong').textContent} ${n.querySelector('span').textContent}`);
       else if (n.matches('h1')) linhas.push(`*${n.textContent.trim()}*`);
       else if (n.matches('h2')) linhas.push(`\n*${n.textContent.trim()}*`);
