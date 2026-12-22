@@ -9,7 +9,7 @@
   const STATUS_POST = ['Ideia', 'Em produção', 'Pronto', 'Agendado', 'Publicado', 'Cancelado'];
   const STATUS_DEM = ['Nova', 'Aguardando informações', 'Em produção', 'Concluída', 'Cancelada'];
   const ABERTAS = ['Nova', 'Aguardando informações', 'Em produção'];
-  const VERSAO = '22/12/2026 · relatórios na visualização';
+  const VERSAO = '22/12/2026 · início das métricas';
 
   const TIPOS = {
     evento: { nome: 'Divulgação de programação', prod: ['Arte de divulgação (feed)', 'Versão para stories', 'Lembrete na véspera ou no dia', 'Combinar cobertura do evento'] },
@@ -1330,8 +1330,10 @@
         for (const [mes, valor] of Object.entries(porMes)) {
           // O Meta exporta "últimos 28/30 dias", que costuma pegar pedaços de dois meses. Mês incompleto não substitui o número do mês.
           const ult = U.addDias(U.mesSeguinte(mes) + '-01', -1), d0 = dias[mes][0], d1 = dias[mes][dias[mes].length - 1];
-          const parcial = !total && (d0 > mes + '-01' || d1 < ult) ? `só de ${U.fmt(d0)} a ${U.fmt(d1)}` : '';
-          R.conta.push({ mes, rede, campo: total ? 'seguidores' : campo, valor: Math.round(valor * 100) / 100, soma: !total, parcial });
+          // Mês atual exportado do dia 1 até ontem/hoje: é o mês em andamento, entra marcado (reimporte no fim do mês para fechar).
+          const andamento = !total && mes === U.hoje().slice(0, 7) && d0 === mes + '-01' && d1 >= U.addDias(U.hoje(), -2) ? U.fmt(d1) : '';
+          const parcial = !total && !andamento && (d0 > mes + '-01' || d1 < ult) ? `só de ${U.fmt(d0)} a ${U.fmt(d1)}` : '';
+          R.conta.push({ mes, rede, campo: total ? 'seguidores' : campo, valor: Math.round(valor * 100) / 100, soma: !total, parcial, andamento });
         }
       }
       if (!R.conta.length) return { nome, erro: 'Achei datas, mas não reconheci qual métrica é (alcance, seguidores, visualizações…). Renomeie o arquivo com o nome da métrica e da rede, por exemplo "alcance instagram.csv".' };
@@ -1390,7 +1392,7 @@
           prev.innerHTML = `
             <h4>Arquivos</h4><ul class="arquivos-lidos">${res.map((r, ri) => `<li>${r.erro ? '<span class="alerta-txt">✕</span>' : '✓'} <b>${esc(r.nome)}</b> ${r.erro ? `<span class="alerta-txt">${esc(r.erro)}</span>` : `<span class="mudo">${esc(r.tipo)}${r.itens.length ? `, ${r.itens.length} ${r.itens.length === 1 ? 'item' : 'itens'}` : ''}</span>`}
               ${!r.erro && ((r.conta.length && r.conta.some((c) => !c.rede)) || (r.publico && !r.rede)) ? `<label> Rede: <select data-rede-arq="${ri}"><option value="">escolha…</option>${db.config.redes.map((x) => `<option>${esc(x)}</option>`).join('')}</select></label>` : ''}</li>`).join('')}</ul>
-            ${linhasConta.length ? `<h4>Números do perfil</h4><div class="rolagem"><table class="tabela compacta"><thead><tr><th>Importar</th><th>Mês</th><th>Rede</th><th>Métrica</th><th class="n">Valor</th></tr></thead><tbody>${linhasConta.map((c) => `<tr${c.parcial ? ' class="mudo"' : ''}><td><input type="checkbox" data-conta="${c._id}"${c.parcial ? '' : ' checked'}></td><td>${esc(U.nomeMes(c.mes))}${c.parcial ? `<br><small class="alerta-txt">mês incompleto: ${esc(c.parcial)}</small>` : ''}</td><td>${esc(c.rede || '(escolha acima)')}</td><td>${esc(NOME_CAMPO(c.rede || 'Facebook', c.campo))}${c.soma ? ' <small class="mudo">soma dos dias</small>' : ''}</td><td class="n">${U.num(c.valor)}</td></tr>`).join('')}</tbody></table></div>
+            ${linhasConta.length ? `<h4>Números do perfil</h4><div class="rolagem"><table class="tabela compacta"><thead><tr><th>Importar</th><th>Mês</th><th>Rede</th><th>Métrica</th><th class="n">Valor</th></tr></thead><tbody>${linhasConta.map((c) => `<tr${c.parcial ? ' class="mudo"' : ''}><td><input type="checkbox" data-conta="${c._id}"${c.parcial ? '' : ' checked'}></td><td>${esc(U.nomeMes(c.mes))}${c.parcial ? `<br><small class="alerta-txt">mês incompleto: ${esc(c.parcial)}</small>` : ''}${c.andamento ? `<br><small class="mudo">mês em andamento, até ${esc(c.andamento)}. Importe de novo no fim do mês.</small>` : ''}</td><td>${esc(c.rede || '(escolha acima)')}</td><td>${esc(NOME_CAMPO(c.rede || 'Facebook', c.campo))}${c.soma ? ' <small class="mudo">soma dos dias</small>' : ''}</td><td class="n">${U.num(c.valor)}</td></tr>`).join('')}</tbody></table></div>
               ${linhasConta.some((c) => c.parcial) ? '<p class="mudo nota">Meses incompletos vêm desmarcados, para não substituir o número do mês inteiro por um pedaço dele. Para ter o mês completo, exporte no Meta o período do dia 1 ao último dia do mês.</p>' : ''}
               ${linhasConta.some((c) => c.soma && c.campo === 'alcance') ? '<p class="mudo nota">O alcance somado dia a dia conta a mesma pessoa mais de uma vez. Se quiser o alcance exato do mês, digite o número que aparece no painel do Meta.</p>' : ''}
               ${res.some((r) => r.totalNoMes) ? `<p class="mudo nota">Os totais do YouTube entram em ${esc(U.nomeMes(mesAlvo))} (o mês aberto em Métricas). Confira se exportou esse período.</p>` : ''}` : ''}
@@ -1476,6 +1478,16 @@
   const cabRel = (titulo, sub) => `<header class="rel-cab"><div><h1>${esc(titulo)}</h1><p>${esc(sub)}</p></div><img src="assets/logo.svg" alt="Igreja Presbiteriana em Jardim Camburi"></header>`;
   const editavel = (k, ph) => (leitor ? (db.relNotas?.[k] ? `<div class="nota-rel pre">${esc(db.relNotas[k])}</div>` : '')
     : `<div class="editavel" contenteditable="true" data-rel="${esc(k)}" data-ph="${esc(ph)}">${esc(db.relNotas?.[k] || '')}</div>`);
+  // Seguidores: o Meta não entrega o histórico mês a mês, então o acompanhamento começa quando o número passa a ser registrado.
+  function notaSeguidores(mesIni, mesFim) {
+    const comSeg = db.metricas.filter((x) => x.seguidores !== '' && x.seguidores != null && !isNaN(x.seguidores)).map((x) => x.mes).sort();
+    const primeiro = comSeg[0];
+    if (primeiro && primeiro < mesIni) return '';
+    const txt = !primeiro || primeiro > mesFim
+      ? 'O número de seguidores ainda não era registrado neste período. Como o Meta não informa o histórico mês a mês, o acompanhamento começa a partir de agora, e o crescimento aparecerá nos próximos relatórios.'
+      : `O número de seguidores passou a ser registrado em ${U.nomeMes(primeiro)}. Como o Meta não informa o histórico mês a mês, ainda não há comparação com os meses anteriores; o crescimento aparecerá nos próximos relatórios.`;
+    return `<p class="mudo nota">${txt}</p>`;
+  }
   function relMensal(mes) {
     const posts = db.posts.filter((p) => (p.data || '').startsWith(mes) && p.status === 'Publicado');
     const n = db.meses[mes] || {};
@@ -1487,7 +1499,7 @@
       <section><h2>Resumo</h2><div class="kpis rel">
         <div class="kpi"><strong>${posts.length}</strong><span>publicações</span></div>
         ${db.config.redes.map((r) => { const v = reg(r, mes).seguidores; const d = v !== '' && v != null && reg(r, ant).seguidores ? v - reg(r, ant).seguidores : null; return `<div class="kpi"><strong>${U.num(v)}</strong><span>${r === 'YouTube' ? 'inscritos' : 'seguidores'} no ${esc(r)}${d != null ? ` (${d >= 0 ? '+' : ''}${U.num(d)})` : ''}</span></div>`; }).join('')}
-      </div></section>
+      </div>${notaSeguidores(mes, mes)}</section>
       <section><h2>Métricas por rede</h2>${db.config.redes.map((r) => `<h3>${esc(r)}</h3><table class="tabela"><thead><tr><th>Métrica</th><th class="n">${esc(U.nomeMes(ant))}</th><th class="n">${esc(U.nomeMes(mes))}</th><th class="n">Variação</th></tr></thead><tbody>
         ${camposMet(r).map(([k, l]) => `<tr><td>${esc(l)}</td><td class="n">${U.num(reg(r, ant)[k])}</td><td class="n"><b>${U.num(reg(r, mes)[k])}</b></td>${linhaVar(reg(r, mes)[k], reg(r, ant)[k])}</tr>`).join('')}</tbody></table>`).join('')}</section>
       <section class="quebra"><h2>Evolução de seguidores (6 meses)</h2><div class="graficos">${db.config.redes.map((r) => UI.barras(ultimos.map((m) => ({ rotulo: U.MESES[+m.slice(5) - 1].slice(0, 3), dica: U.nomeMes(m), valor: reg(r, m).seguidores })), { titulo: r, altura: 140 })).join('')}</div></section>
@@ -1580,7 +1592,8 @@
 
       <section><h2>Redes sociais</h2>
         <h3>Seguidores e publicações</h3>
-        ${tab(['Rede', 'n:Início', 'n:Fim', 'n:Crescimento', 'n:Publicações', 'n:Stories'], db.config.redes.map((r) => { const a = segIni(r), b = segFim(r), d = temNum(a) && temNum(b) ? b - a : null; return [esc(r), U.num(a), U.num(b), d == null ? '—' : (d >= 0 ? '+' : '') + U.num(d), String(posts.filter((p) => (p.redes || []).includes(r)).length), storiesRede(r)]; }), '')}
+        ${tab(['Rede', 'n:Início', 'n:Fim', 'n:Crescimento', 'n:Publicações', 'n:Stories'], db.config.redes.map((r) => { const antes = db.metricas.some((x) => x.rede === r && x.mes < mesIni && temNum(x.seguidores)), b = segFim(r), a0 = segIni(r), um = !antes && db.metricas.filter((x) => x.rede === r && x.mes >= mesIni && x.mes <= mesFim && temNum(x.seguidores)).length < 2, a = um ? null : a0, d = temNum(a) && temNum(b) ? b - a : null; return [esc(r), U.num(a), U.num(b), d == null ? '—' : (d >= 0 ? '+' : '') + U.num(d), String(posts.filter((p) => (p.redes || []).includes(r)).length), storiesRede(r)]; }), '')}
+        ${notaSeguidores(mesIni, mesFim)}
         ${db.config.redes.map(numerosRede).join('') ? `<h3 class="sub">Números do período</h3>${db.config.redes.map(numerosRede).join('')}` : ''}
         <h3>Formatos publicados</h3>
         ${pubs.length || totalStories ? tab(['Formato', 'n:Quantidade'], [...conta(posts, (p) => p.formato || 'Outro'), ].map(([f, n]) => [esc(f), String(n)]).concat(totalStories ? [[imps.length ? 'Stories' : `Stories <small class="mudo">(${diasStories} ${diasStories === 1 ? 'dia' : 'dias'})</small>`, qtdStories ? kpiStories.n : '—']] : [])) : '<p class="mudo">Nenhuma publicação registrada.</p>'}
