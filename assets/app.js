@@ -9,7 +9,7 @@
   const STATUS_POST = ['Ideia', 'Em produção', 'Pronto', 'Agendado', 'Publicado', 'Cancelado'];
   const STATUS_DEM = ['Nova', 'Aguardando informações', 'Em produção', 'Concluída', 'Cancelada'];
   const ABERTAS = ['Nova', 'Aguardando informações', 'Em produção'];
-  const VERSAO = '22/12/2026 · evolução em cartões';
+  const VERSAO = '22/12/2026 · relatórios separados';
 
   const TIPOS = {
     evento: { nome: 'Divulgação de programação', prod: ['Arte de divulgação (feed)', 'Versão para stories', 'Lembrete na véspera ou no dia', 'Combinar cobertura do evento'] },
@@ -1514,13 +1514,13 @@
     const per = periodoRel(f);
     return `
       <div class="barra filtros nao-imprime" data-filtro="rel">
-        <select data-f="tipo"><option value="mensal"${f.tipo === 'mensal' ? ' selected' : ''}>Relatório mensal de métricas</option><option value="conselho"${f.tipo === 'conselho' ? ' selected' : ''}>Relatório completo para o Conselho (redes + demandas)</option></select>
+        <select data-f="tipo">${[['mensal', 'Redes sociais: relatório do mês'], ['conselho', 'Redes sociais: por período (ex.: trimestre)'], ['demandas', 'Demandas: por período']].map(([v, t]) => `<option value="${v}"${f.tipo === v ? ' selected' : ''}>${t}</option>`).join('')}</select>
         ${f.tipo === 'mensal' ? `<input type="month" data-f="mes" value="${f.mes}">` : `<label>De <input type="date" data-f="ini" value="${per.ini}"></label><label>até <input type="date" data-f="fim" value="${per.fim}"></label>
           <span class="atalhos">${atalhosPeriodo()}</span>`}
         <span class="espaco"></span><button class="btn" data-acao="copiar-relatorio">Copiar resumo em texto</button><button class="btn prim" data-acao="imprimir">Imprimir / salvar PDF</button>
       </div>
       ${leitor ? '' : '<p class="mudo nao-imprime nota">Os textos com fundo tracejado podem ser editados direto no relatório antes de imprimir.</p>'}
-      <div class="folha" id="relatorio">${f.tipo === 'mensal' ? relMensal(f.mes) : relConselho(per.ini, per.fim)}</div>`;
+      <div class="folha" id="relatorio">${f.tipo === 'mensal' ? relMensal(f.mes) : relConselho(per.ini, per.fim, f.tipo === 'demandas' ? 'demandas' : 'redes')}</div>`;
   }
   function periodoRel(f) {
     if (f.tipo === 'mensal') return { ini: f.mes + '-01', fim: U.addDias(U.mesSeguinte(f.mes) + '-01', -1) };
@@ -1581,6 +1581,7 @@
       ${outras.length ? `<section><h2>${outras.map(esc).join(' e ')}</h2>${outras.map(tabelaRede).join('')}</section>` : ''}
       ${semDados.length ? `<p class="mudo nota">Sem números registrados neste mês: ${semDados.map(esc).join(', ')}.</p>` : ''}
       ${evolucao}
+      ${publicoHTML() ? `<section><h2>Quem nos acompanha</h2>${publicoHTML()}</section>` : ''}
       <section class="${n.funcionou || n.naoFuncionou || n.proximos ? '' : 'nao-imprime'}"><h2>Análise</h2>
         <h3>O que deu certo</h3><p class="pre">${esc(n.funcionou || '—')}</p>
         <h3>O que não funcionou</h3><p class="pre">${esc(n.naoFuncionou || '—')}</p>
@@ -1614,7 +1615,8 @@
       </div>`; });
     return `<div class="pub-redes">${cartoes.join('')}</div>`;
   }
-  function relConselho(ini, fim) {
+  function relConselho(ini, fim, parte = 'redes') {
+    const R = parte === 'redes';
     const dentro = (d) => d && d >= ini && d <= fim;
     const pubs = db.posts.filter((p) => p.status === 'Publicado' && dentro(p.data));
     const ehStory = (p) => p.formato === 'Stories';
@@ -1673,16 +1675,19 @@
     const minDoPost = (p) => { const d = p.demandaId && db.demandas.find((x) => x.id === p.demandaId); if (d) return nomeMin(d); const e = p.eventoId && db.eventos.find((x) => x.id === p.eventoId); return e?.ministerio || ''; };
     const minPosts = conta(posts, minDoPost);
 
-    return `${cabRel('Relatório de Comunicação ao Conselho', `Período: ${U.fmt(ini, { ano: true })} a ${U.fmt(fim, { ano: true })}`)}
+    return `${cabRel(R ? 'Relatório de redes sociais' : 'Relatório de demandas', `Período: ${U.fmt(ini, { ano: true })} a ${U.fmt(fim, { ano: true })}`)}
       <section><h2>Resumo do período</h2><div class="kpis rel">
-        <div class="kpi"><strong>${posts.length}</strong><span>publicações (feed, vídeos e episódios)</span></div>
+        ${R ? `<div class="kpi"><strong>${posts.length}</strong><span>publicações (feed, vídeos e episódios)</span></div>
         <div class="kpi"><strong>${kpiStories.n}</strong><span>${kpiStories.t}</span></div>
-        <div class="kpi"><strong>${dems.length}</strong><span>demandas recebidas</span></div>
+        <div class="kpi"><strong>${divulgados.length}</strong><span>de ${eventosDiv.length} programações divulgadas</span></div>`
+        : `<div class="kpi"><strong>${dems.length}</strong><span>demandas recebidas</span></div>
         <div class="kpi"><strong>${ent.length}</strong><span>artes, materiais e demandas entregues</span></div>
-        <div class="kpi"><strong>${divulgados.length}</strong><span>de ${eventosDiv.length} programações divulgadas</span></div>
+        <div class="kpi"><strong>${and.length}</strong><span>em andamento</span></div>
+        ${foraPrazo ? `<div class="kpi"><strong>${foraPrazo}</strong><span>solicitadas com menos de ${db.config.prazoMinimoDias} dias de antecedência</span></div>` : ''}`}
       </div>
-      ${editavel(k + ':intro', 'Escreva aqui uma apresentação breve do período (opcional).')}</section>
+      ${editavel(k + (R ? ':intro' : ':intro-dem'), 'Escreva aqui uma apresentação breve do período (opcional).')}</section>
 
+      ${R ? `
       <section><h2>Redes sociais</h2>
         <h3>Seguidores e publicações</h3>
         ${tab(['Rede', 'n:Início', 'n:Fim', 'n:Crescimento', 'n:Publicações', 'n:Stories'], db.config.redes.map((r) => { const antes = db.metricas.some((x) => x.rede === r && x.mes < mesIni && temNum(x.seguidores)), b = segFim(r), a0 = segIni(r), um = !antes && db.metricas.filter((x) => x.rede === r && x.mes >= mesIni && x.mes <= mesFim && temNum(x.seguidores)).length < 2, a = um ? null : a0, d = temNum(a) && temNum(b) ? b - a : null; return [esc(r), U.num(a), U.num(b), d == null ? '—' : (d >= 0 ? '+' : '') + U.num(d), String(posts.filter((p) => (p.redes || []).includes(r)).length), storiesRede(r)]; }), '')}
@@ -1702,6 +1707,8 @@
         ${editavel(k + ':assuntos', 'Comentário sobre os assuntos do período (opcional).')}
       </section>
 
+      ` : ''}
+      ${R ? '' : `
       <section><h2>Demandas</h2>
         <p>${dems.length ? `Foram recebidas <b>${dems.length}</b> ${dems.length === 1 ? 'demanda' : 'demandas'} no período${foraPrazo ? `, ${foraPrazo === 1 ? 'sendo que' : 'das quais'} <b>${foraPrazo}</b> ${foraPrazo === 1 ? 'chegou' : 'chegaram'} com menos de ${db.config.prazoMinimoDias} dias de antecedência` : ''}.` : 'Nenhuma demanda recebida no período.'}
           ${ent.length ? ` ${ent.length === 1 ? 'Foi entregue' : 'Foram entregues'} <b>${ent.length}</b> ${ent.length === 1 ? 'item' : 'itens'}: ${conta(ent, (d) => nomeTipoCurto(d.tipo)).map(([t, n]) => `${esc(t.toLowerCase())} (${n})`).join(', ')}.` : ''}</p>
@@ -1717,6 +1724,8 @@
         ${editavel(k + ':producoes', 'Comentário sobre as demandas e produções do período (opcional).')}
       </section>
 
+      `}
+      ${R ? `
       <section><h2>Destaques</h2>${tabelaPosts(posts, 5)}${editavel(k + ':destaques', 'Comente os destaques: campanhas, coberturas, retorno da igreja…')}</section>
       ${meses.some((m) => db.meses[m] && (db.meses[m].funcionou || db.meses[m].naoFuncionou)) ? `<section><h2>Aprendizados registrados</h2>${meses.filter((m) => db.meses[m] && (db.meses[m].funcionou || db.meses[m].naoFuncionou)).map((m) => `<h3>${U.nomeMesCap(m)}</h3>${db.meses[m].funcionou ? `<p class="pre"><b>Deu certo:</b> ${esc(db.meses[m].funcionou)}</p>` : ''}${db.meses[m].naoFuncionou ? `<p class="pre"><b>A melhorar:</b> ${esc(db.meses[m].naoFuncionou)}</p>` : ''}`).join('')}</section>` : ''}
       <section><h2>Próximos passos e solicitações ao Conselho</h2>${editavel(k + ':proximos', 'Planos para o próximo período, necessidades (equipamentos, voluntários, aprovações)…')}</section>
@@ -1726,7 +1735,10 @@
         const comRes = posts.filter((p) => alcanceDe(p) != null);
         const med = (f) => (comRes.length ? U.num(Math.round(comRes.reduce((s, p) => s + f(p), 0) / comRes.length)) : '—');
         return tab(['Data', 'Publicação', 'Linha', 'Redes', 'Formato', 'n:Alcance', 'n:Interações'], lin) + (comRes.length ? `<p class="media-rel"><b>Média por publicação</b> (${comRes.length} com resultados importados): alcance ${med(alcanceDe)} e ${med(engaj)} interações.</p>` : '') + '<p class="mudo nota">Clique no título para abrir a publicação. Alcance usa o número de visualizações quando o alcance não existe (vídeos e episódios).</p>';
-      })() : '<p class="mudo">Nenhuma publicação registrada.</p>'}</section>`;
+      })() : '<p class="mudo">Nenhuma publicação registrada.</p>'}</section>
+      ` : `
+      <section><h2>Próximos passos</h2>${editavel(k + ':proximos-dem', 'Combinados, prazos e ajustes no fluxo de solicitações para o próximo período…')}</section>
+      `}`;
   }
   // Links da entrega no relatório: clicáveis na tela, com o endereço no texto copiado e no papel
   function linksRel(d) {
