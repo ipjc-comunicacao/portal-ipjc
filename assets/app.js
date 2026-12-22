@@ -9,7 +9,7 @@
   const STATUS_POST = ['Ideia', 'Em produção', 'Pronto', 'Agendado', 'Publicado', 'Cancelado'];
   const STATUS_DEM = ['Nova', 'Aguardando informações', 'Em produção', 'Concluída', 'Cancelada'];
   const ABERTAS = ['Nova', 'Aguardando informações', 'Em produção'];
-  const VERSAO = '22/12/2026 · PDF sem cabeçalho do navegador';
+  const VERSAO = '22/12/2026 · observação por rede';
 
   const TIPOS = {
     evento: { nome: 'Divulgação de programação', prod: ['Arte de divulgação (feed)', 'Versão para stories', 'Lembrete na véspera ou no dia', 'Combinar cobertura do evento'] },
@@ -172,8 +172,9 @@
     'YouTube:visualizacoes': 'Quantas vezes os vídeos e cultos foram assistidos.',
     horas: 'Tempo total assistido, somando todas as pessoas.',
     aoVivo: 'Maior número de pessoas assistindo ao mesmo tempo numa transmissão.',
-    reproducoes: 'Quantas vezes os episódios foram ouvidos.',
+    reproducoes: 'Quantas vezes os episódios foram ouvidos ou baixados (conta a partir de 30 segundos), no Spotify e em outros aplicativos de podcast.',
     ouvintes: 'Pessoas diferentes que ouviram algum episódio.',
+    'Spotify:ouvintes': 'Pessoas diferentes que ouviram algum episódio (o Spotify chama de "público").',
   };
   const explica = (rede, c) => EXPLICA[rede + ':' + c] || EXPLICA[c] || '';
   const camposMet = (rede) => MET_REDES[rede] || [['seguidores', 'Seguidores (fim do mês)'], ['alcance', 'Alcance'], ['visualizacoes', 'Visualizações'], ['interacoes', 'Interações']];
@@ -1022,7 +1023,7 @@
         <div class="grade-redes">${db.config.redes.map((rede) => { const r = reg(rede, mes), ant = reg(rede, U.mesAnterior(mes)); return `
           <section class="cartao"><h3>${esc(rede)}</h3><div class="form-grade">
           ${camposMet(rede).map(([k, l]) => { const v = U.pct(r[k], ant[k]); return `<div class="campo"><label>${esc(l)}</label><input type="number" inputmode="decimal" step="any" name="${esc(rede)}::${k}" value="${esc(r[k] ?? '')}">${v != null ? `<small class="${v >= 0 ? 'sobe' : 'desce'}">${v >= 0 ? '▲' : '▼'} ${Math.abs(v).toFixed(1).replace('.', ',')}% vs. mês anterior</small>` : ''}</div>`; }).join('')}
-          </div></section>`; }).join('')}</div>
+          </div><div class="campo"><label>Observação sobre o ${esc(rede)} <small class="mudo">(aparece no relatório)</small></label><textarea name="${esc(rede)}::obs" rows="2" placeholder="Ex.: nenhum episódio novo publicado no mês.">${esc(r.obs || '')}</textarea></div></section>`; }).join('')}</div>
         ${(() => { const a = analisarMes(mes); const bloco = (t, l, c) => l.length ? `<div class="sug ${c}"><h4>${t}</h4><ul>${l.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''; return `
         <section class="cartao"><h3>Sugestões do portal</h3>
           <p class="mudo nota" style="margin:0 0 .6rem">Leitura automática dos números do mês. Revise antes de usar: o portal não sabe o contexto, como um culto especial ou um feriado.</p>
@@ -1177,9 +1178,10 @@
       let r = db.metricas.find((x) => x.mes === mes && x.rede === rede);
       const vals = {}; let algum = false;
       for (const [k] of camposMet(rede)) { const v = fd.get(`${rede}::${k}`); vals[k] = v === '' || v == null ? '' : Number(String(v).replace(',', '.')); if (vals[k] !== '') algum = true; }
+      const obs = String(fd.get(`${rede}::obs`) || '').trim(); if (obs) algum = true;
       if (!algum && !r) continue;
       if (!r) { r = { mes, rede }; db.metricas.push(r); }
-      Object.assign(r, vals);
+      Object.assign(r, vals); if (obs) r.obs = obs; else delete r.obs;
     }
     db.meses[mes] = { funcionou: fd.get('funcionou') || '', naoFuncionou: fd.get('naoFuncionou') || '', proximos: fd.get('proximos') || '' };
     salvar(`Métricas de ${mes}`); UI.toast('Métricas salvas.'); render();
@@ -1554,11 +1556,11 @@
     const ultimos = []; let x = mes; for (let i = 0; i < 6; i++) { ultimos.unshift(x); x = U.mesAnterior(x); }
     const temNum = (v) => v !== '' && v != null && !isNaN(v);
     // Só entram as redes com algum número neste mês ou no anterior
-    const comDados = (r) => [mes, ant].some((m) => Object.entries(reg(r, m)).some(([k, v]) => !['mes', 'rede'].includes(k) && temNum(v)));
+    const comDados = (r) => !!reg(r, mes).obs || [mes, ant].some((m) => Object.entries(reg(r, m)).some(([k, v]) => !['mes', 'rede', 'obs'].includes(k) && temNum(v)));
     const redesOk = db.config.redes.filter(comDados), semDados = db.config.redes.filter((r) => !comDados(r));
     const meta = redesOk.filter((r) => ['Instagram', 'Facebook'].includes(r)), outras = redesOk.filter((r) => !meta.includes(r));
     const tabelaRede = (r) => `<h3>${esc(r)}</h3><table class="tabela"><thead><tr><th>Métrica</th><th class="n">${esc(U.nomeMes(ant))}</th><th class="n">${esc(U.nomeMes(mes))}</th><th class="n">Variação</th></tr></thead><tbody>
-        ${camposMet(r).filter(([k]) => temNum(reg(r, mes)[k]) || temNum(reg(r, ant)[k])).map(([k, l]) => `<tr><td>${esc(l)}${explica(r, k) ? `<br><small class="mudo explica">${esc(explica(r, k))}</small>` : ''}</td><td class="n">${U.num(reg(r, ant)[k])}</td><td class="n"><b>${U.num(reg(r, mes)[k])}</b></td>${linhaVar(reg(r, mes)[k], reg(r, ant)[k])}</tr>`).join('')}</tbody></table>`;
+        ${camposMet(r).filter(([k]) => temNum(reg(r, mes)[k]) || temNum(reg(r, ant)[k])).map(([k, l]) => `<tr><td>${esc(l)}${explica(r, k) ? `<br><small class="mudo explica">${esc(explica(r, k))}</small>` : ''}</td><td class="n">${U.num(reg(r, ant)[k])}</td><td class="n"><b>${U.num(reg(r, mes)[k])}</b></td>${linhaVar(reg(r, mes)[k], reg(r, ant)[k])}</tr>`).join('')}</tbody></table>${reg(r, mes).obs ? `<p class="obs-rede"><b>Observação:</b> ${esc(reg(r, mes).obs)}</p>` : ''}`;
     // Evolução de seguidores: tabela com os meses que têm registro; gráfico só para redes com 2 ou mais meses
     const mesesSeg = ultimos.filter((m) => db.config.redes.some((r) => temNum(reg(r, m).seguidores)));
     const redesSeg = db.config.redes.filter((r) => mesesSeg.some((m) => temNum(reg(r, m).seguidores)));
@@ -1657,11 +1659,12 @@
     // Números das redes no período (soma dos meses; seguidores = último registrado)
     const numerosRede = (r) => {
       const campos = camposMet(r).filter(([c]) => !['seguidores', 'stories'].includes(c) && meses.some((m) => temNum(reg(r, m)[c])));
-      if (!campos.length) return '';
+      const obs = meses.map((m) => reg(r, m).obs).filter(Boolean); const obsHTML = obs.length ? `<p class="obs-rede"><b>Observação:</b> ${obs.map(esc).join(' ')}</p>` : '';
+      if (!campos.length) return obs.length ? `<h3>${esc(r)}</h3>${obsHTML}` : '';
       const porMes = meses.length > 1 && meses.length <= 6;
       const cab = ['Métrica', ...(porMes ? meses.map((m) => 'n:' + U.MESES[+m.slice(5) - 1].slice(0, 3)) : []), 'n:' + (meses.length > 1 ? 'Total' : U.nomeMes(mesIni))];
       return `<h3>${esc(r)}</h3><div class="mets">${campos.map(([c, l]) => { const vs = meses.map((m) => reg(r, m)[c]); const tot = vs.filter(temNum).reduce((a, b) => a + Number(b), 0);
-        return cartaoMet(U.num(Math.round(tot * 10) / 10), l, explica(r, c), porMes ? meses.map((m, i) => `${U.MESES[+m.slice(5) - 1].slice(0, 3)} ${U.num(vs[i])}`).join(' · ') : ''); }).join('')}</div>`;
+        return cartaoMet(U.num(Math.round(tot * 10) / 10), l, explica(r, c), porMes ? meses.map((m, i) => `${U.MESES[+m.slice(5) - 1].slice(0, 3)} ${U.num(vs[i])}`).join(' · ') : ''); }).join('')}</div>${obsHTML}`;
     };
     // Assuntos tratados
     const porLinha = {}; posts.forEach((p) => { const l = p.linha || '(sem linha editorial definida)'; (porLinha[l] = porLinha[l] || []).push(p); });

@@ -583,3 +583,4 @@ small.explica { font-size: .8em; line-height: 1.3; display: inline-block; max-wi
 .tab-melhor { margin-bottom: 1.2rem; }
 .tab-melhor tr.melhor td { background: var(--creme); font-weight: 600; }
 .selo-melhor { display: inline-block; margin-left: .5rem; padding: .1rem .55rem; border-radius: 99px; background: var(--verde-escuro); color: #fff; font-size: .72em; font-weight: 600; letter-spacing: .02em; vertical-align: 1px; white-space: nowrap; }
+.obs-rede { margin: .3rem 0 1rem; padding: .55rem .8rem; border-left: 3px solid var(--mostarda); background: var(--creme); border-radius: 0 6px 6px 0; font-size: .92em; break-inside: avoid; }
