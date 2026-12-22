@@ -9,7 +9,7 @@
   const STATUS_POST = ['Ideia', 'Em produção', 'Pronto', 'Agendado', 'Publicado', 'Cancelado'];
   const STATUS_DEM = ['Nova', 'Aguardando informações', 'Em produção', 'Concluída', 'Cancelada'];
   const ABERTAS = ['Nova', 'Aguardando informações', 'Em produção'];
-  const VERSAO = '22/12/2026 · links no relatório';
+  const VERSAO = '22/12/2026 · links úteis e stories';
 
   const TIPOS = {
     evento: { nome: 'Divulgação de evento / programação', prod: ['Arte de divulgação (feed)', 'Versão para stories', 'Lembrete na véspera ou no dia', 'Combinar cobertura do evento'] },
@@ -202,6 +202,7 @@
     programacao: { nome: 'Programação da igreja', ic: '⛪', f: vProgramacao },
     demandas: { nome: 'Demandas', ic: '✎', f: vDemandas },
     rotinas: { nome: 'Rotinas', ic: '↻', f: vRotinas },
+    links: { nome: 'Links úteis', ic: '↗', f: vLinks },
     publicacoes: { nome: 'Publicações e legendas', ic: '❏', f: vPublicacoes },
     datas: { nome: 'Datas comemorativas', ic: '✦', f: vDatas },
     metricas: { nome: 'Métricas', ic: '▤', f: vMetricas },
@@ -218,7 +219,7 @@
     return {
       version: 1, visao: true, nomes: (db.config.acessos?.usuarios || []).map((u) => u.nome),
       config: pega(db.config, ['redes', 'linhas', 'formatos', 'ministerios', 'prazoMinimoDias']),
-      eventos: db.eventos, temas: db.temas, rotinas: db.rotinas || [], datasCustom: db.datasCustom, datasOcultas: db.datasOcultas, datasNotas: db.datasNotas || {},
+      eventos: db.eventos, temas: db.temas, rotinas: db.rotinas || [], linksUteis: db.linksUteis || [], datasCustom: db.datasCustom, datasOcultas: db.datasOcultas, datasNotas: db.datasNotas || {},
       eventosComDemanda: [...new Set(db.demandas.filter((d) => d.eventoId && d.status !== 'Cancelada').map((d) => d.eventoId))],
       posts: db.posts.filter((p) => p.status !== 'Cancelado').map((p) => pega(p, ['id', 'titulo', 'data', 'hora', 'redes', 'formato', 'status', 'linha', 'legenda', 'link', 'demandaId', 'eventoId', 'dataComemorativa'])),
       demandas: db.demandas.filter((d) => ABERTAS.includes(d.status) || (d.status === 'Concluída' && (d.concluidaEm || '') >= U.addDias(U.hoje(), -120))).map((d) => pega(d, ['id', 'titulo', 'tipo', 'ministerio', 'ministerioOutro', 'solicitante', 'status', 'prazoPublicacao', 'solicitadoEm', 'criadoEm', 'objetivo', 'publico', 'vaiParaRedes', 'redes', 'formatos', 'textoBase', 'versiculo', 'tamanho', 'quantidade', 'material', 'localUso', 'links', 'concluidaEm', 'edicao', 'devocional', 'prazoAvisos', 'boletimFormato', 'ministeriosAvisos', 'avisos', 'perguntas', 'respostasPara', 'finalidade', 'vagas', 'ondeDivulgar', 'certModelo', 'certLocal', 'certEntrega', 'oficiante', 'pessoas', 'listaNomes', 'cargaHoraria', 'assinaturas', 'dataEvento', 'horaEvento', 'local', 'eventoId', 'check'])),
@@ -260,7 +261,7 @@
         ${posts.length ? `<section class="cartao"><h3>Posts desta demanda</h3><ul class="lista-simples">${posts.map((p) => `<li><button class="link" data-acao="editar-post" data-id="${p.id}">${esc(p.titulo)}</button> <small class="mudo">${U.fmt(p.data)} · ${esc(p.status)}</small></li>`).join('')}</ul></section>` : ''}</div></div>`;
   }
   const ACOES_LEITOR = ['mes', 'vista-cal', 'editar-post', 'sair', 'menu', 'fechar', 'copiar', 'ano-datas', 'cat-datas', 'ir-mes-datas'];
-  const ROTAS_LEITOR = ['painel', 'calendario', 'programacao', 'demandas', 'rotinas', 'publicacoes', 'datas'];
+  const ROTAS_LEITOR = ['painel', 'calendario', 'programacao', 'demandas', 'rotinas', 'links', 'publicacoes', 'datas'];
   const podeVer = (r) => !leitor || ROTAS_LEITOR.includes(r);
   const temDemanda = (evId) => (leitor ? (db.eventosComDemanda || []).includes(evId) : db.demandas.some((d) => d.eventoId === evId && d.status !== 'Cancelada'));
 
@@ -432,6 +433,7 @@
       { k: 'data', l: 'Data', t: 'date' }, { k: 'hora', l: 'Horário', t: 'time' },
       { k: 'status', l: 'Status', t: 'select', opcoes: STATUS_POST, vazio: false },
       { k: 'formato', l: 'Formato', t: 'select', opcoes: db.config.formatos },
+      { k: 'qtdStories', l: 'Quantos stories?', t: 'number', classe: 'so-stories', ph: 'Ex.: 15', ajuda: 'No dia de culto, todos os stories ficam neste registro. Informe quantos foram.' },
       { k: 'linha', l: 'Linha editorial', t: 'select', opcoes: db.config.linhas },
       { k: 'redes', l: 'Redes', t: 'multi', opcoes: db.config.redes, classe: 'larg' },
       { k: 'demandaId', l: 'Demanda de origem', t: 'select', opcoes: db.demandas.filter((d) => d.status !== 'Cancelada' || d.id === p.demandaId).map((d) => ({ v: d.id, l: d.titulo })) },
@@ -443,7 +445,7 @@
     const met = CAMPOS_POST_MET.map((f) => UI.campo({ ...f, t: 'number' }, p.metricas?.[f.k])).join('');
     UI.modal({
       titulo: id ? 'Editar post' : 'Novo post', largura: 'larga',
-      corpo: `<form id="form-post" class="form-grade" data-id="${esc(p.id)}" data-datacom="${esc(p.dataComemorativa || '')}">
+      corpo: `<form id="form-post" class="form-grade${p.formato === 'Stories' ? ' eh-stories' : ''}" data-id="${esc(p.id)}" data-datacom="${esc(p.dataComemorativa || '')}">
         ${campos.map((f) => UI.campo(f, p[f.k]) + (f.k === 'legenda' ? `<div class="larg revisor" id="rev-legenda">${legendaInfo(p.legenda)}</div>` : '')).join('')}
         <details class="larg"${p.status === 'Publicado' ? ' open' : ''}><summary>Resultados deste post</summary>
           ${p.metricasRede && Object.keys(p.metricasRede).length ? `<p class="mudo nota" style="margin:.6rem 0 0">Somados dos arquivos importados: ${Object.entries(p.metricasRede).map(([r, m]) => `<b>${esc(r)}</b> (alcance ${U.num(m.alcance)}, importado em ${U.fmt(m.importadoEm)})`).join(' · ')}. Se importar de novo, estes números são atualizados.</p>` : '<p class="mudo nota" style="margin:.6rem 0 0">Preencha à mão ou importe o CSV do Meta em Métricas: o portal casa o post pelo link, pela legenda ou pela data.</p>'}
@@ -455,8 +457,9 @@
   function legendaInfo(t) { t = t || ''; return `<div class="rev-cab"><span>${t.length} / 2.200 caracteres</span></div>${t ? avisosHTML(revisarTexto(t)) : ''}`; }
   function salvarPost() {
     const f = $('#form-post');
-    const campos = ['titulo', 'data', 'hora', 'status', 'formato', 'linha', 'demandaId', 'eventoId', 'legenda', 'link', 'notas'].map((k) => ({ k })).concat([{ k: 'redes', t: 'multi' }]);
+    const campos = ['titulo', 'data', 'hora', 'status', 'formato', 'linha', 'demandaId', 'eventoId', 'legenda', 'link', 'notas'].map((k) => ({ k })).concat([{ k: 'redes', t: 'multi' }, { k: 'qtdStories', t: 'number' }]);
     const o = UI.lerForm(f, campos);
+    if (o.formato !== 'Stories') o.qtdStories = '';
     if (!o.titulo) { UI.toast('Dê um título ao post.'); return; }
     o.metricas = UI.lerForm(f, CAMPOS_POST_MET.map((x) => ({ ...x, t: 'number' })));
     let p = db.posts.find((x) => x.id === f.dataset.id);
@@ -809,6 +812,35 @@
       <h2 class="sec-titulo">Rotinas ativas</h2>${ativas.length ? `<div class="rot-grade">${ativas.map(cartao).join('')}</div>` : '<p class="mudo">Nenhuma rotina ativa.</p>'}
       ${encerradas.length ? `<details class="rot-encerradas"><summary>Encerradas (${encerradas.length})</summary><div class="rot-grade">${encerradas.map(cartao).join('')}</div></details>` : ''}`
       : `<section class="cartao vazio"><p>Nenhuma rotina ainda.</p><p class="mudo">Exemplo: <i>toda segunda-feira, até 26/02/2027, enviar a lista de inscritos do acampamento dos homens para o irmão Alan Guimarães</i>.</p>${leitor ? '' : '<button class="btn prim" data-acao="nova-rotina">+ Criar a primeira rotina</button>'}</section>`}`;
+  }
+  // ================== LINKS ÚTEIS ==================
+  const CATS_LINK = ['Drive e pastas', 'Formulários', 'Planilhas', 'Canva e design', 'Redes sociais', 'Igreja', 'Outros'];
+  const linksUteis = () => db.linksUteis || [];
+  const hostDe = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } };
+  function vLinks() {
+    const todos = linksUteis();
+    const cats = [...new Set([...CATS_LINK, ...todos.map((l) => l.categoria || 'Outros')])].filter((c) => todos.some((l) => (l.categoria || 'Outros') === c));
+    const item = (l) => `<li class="lu-item">
+        <a class="lu-link" href="${esc(l.url)}" target="_blank" rel="noopener"><b>${esc(l.nome)}</b><small>${esc(hostDe(l.url))}</small></a>
+        ${l.nota ? `<p class="mudo lu-nota">${esc(l.nota)}</p>` : ''}
+        <div class="lu-acoes"><button class="btn peq" data-acao="copiar" data-texto="${esc(l.url)}">Copiar link</button>${leitor ? '' : `<button class="icone" data-acao="editar-link-util" data-id="${l.id}" aria-label="Editar ${esc(l.nome)}">✎</button>`}</div></li>`;
+    return `
+      <div class="barra"><p class="mudo" style="margin:0">Os links que você usa sempre, num lugar só. Tocar no nome abre em outra aba.</p><span class="espaco"></span>${leitor ? '' : '<button class="btn prim" data-acao="novo-link-util">+ Novo link</button>'}</div>
+      ${todos.length ? `<div class="lu-grade">${cats.map((c) => `<section class="cartao"><h3>${esc(c)}</h3><ul class="lu-lista">${todos.filter((l) => (l.categoria || 'Outros') === c).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')).map(item).join('')}</ul></section>`).join('')}</div>`
+      : `<section class="cartao vazio"><p>Nenhum link ainda.</p>${leitor ? '' : '<p class="mudo">Exemplos: pasta do Drive da comunicação, planilha de inscrições, Canva da igreja, formulário de pedidos.</p><button class="btn prim" data-acao="novo-link-util">+ Adicionar o primeiro link</button>'}</section>`}`;
+  }
+  function editarLinkUtil(id) {
+    const l = id ? linksUteis().find((x) => x.id === id) : { categoria: '' };
+    const cats = [...new Set([...CATS_LINK, ...linksUteis().map((x) => x.categoria).filter(Boolean)])];
+    UI.modal({ titulo: id ? 'Editar link' : 'Novo link',
+      corpo: `<form id="form-link-util" class="form-grade" data-id="${esc(id || '')}">
+        ${UI.campo({ k: 'nome', l: 'Nome', obrig: true, ph: 'Ex.: Pasta da comunicação no Drive', classe: 'larg' }, l.nome || '')}
+        ${UI.campo({ k: 'url', l: 'Link', obrig: true, ph: 'Cole o endereço', classe: 'larg' }, l.url || '')}
+        ${UI.campo({ k: 'categoria', l: 'Categoria', lista: 'cats-link', ph: 'Escolha ou escreva uma nova', ajuda: 'Para criar uma categoria nova, é só escrever o nome.' }, l.categoria || '')}
+        <datalist id="cats-link">${cats.map((c) => `<option value="${esc(c)}">`).join('')}</datalist>
+        ${UI.campo({ k: 'nota', l: 'Observação', ph: 'Ex.: senha com a Letícia; só para inscrições de 2027' }, l.nota || '')}
+      </form>`,
+      rodape: `${id ? `<button class="btn perigo" data-acao="excluir-link-util" data-id="${id}">Excluir</button>` : ''}<span class="espaco"></span><button class="btn prim" data-acao="salvar-link-util">Salvar</button>` });
   }
   function editarRotina(id) {
     const r = id ? rotinas().find((x) => x.id === id) : { freq: 'semanal', diaSemana: '1', inicio: U.hoje() };
@@ -1441,13 +1473,31 @@
     const meses = []; for (let m = mesIni; m <= mesFim; m = U.mesSeguinte(m)) meses.push(m);
     const reg = (r, m) => db.metricas.find((x) => x.mes === m && x.rede === r) || {};
     const temNum = (v) => v !== '' && v != null && !isNaN(v);
-    // Stories: contagem importada do Meta (por mês) ou, se não houver, os stories cadastrados no calendário.
-    const storiesRede = (r) => { const importados = meses.map((m) => reg(r, m).stories).filter(temNum); return importados.length ? importados.reduce((a, b) => a + Number(b), 0) : pubs.filter((p) => ehStory(p) && (p.redes || []).includes(r)).length; };
-    const totalStories = db.config.redes.reduce((s, r) => s + storiesRede(r), 0);
+    // Stories: no culto são vários stories, mas no calendário ficam como um registro só (um dia de stories).
+    // Conta pelo número importado do Meta; se não houver, pela quantidade informada em cada registro; sem ela, pelos dias com stories.
+    const storyPosts = pubs.filter(ehStory);
+    const qtdDe = (l) => l.reduce((s, p) => s + (Number(p.qtdStories) || 0), 0);
+    const semQtd = (l) => l.filter((p) => !(Number(p.qtdStories) > 0)).length;
+    const diasDe = (l) => new Set(l.map((p) => p.data)).size;
+    const importadoRede = (r) => { const v = meses.map((m) => reg(r, m).stories).filter(temNum); return v.length ? v.reduce((a, b) => a + Number(b), 0) : null; };
+    const storiesRede = (r) => {
+      const imp = importadoRede(r); if (imp != null) return U.num(imp);
+      const l = storyPosts.filter((p) => (p.redes || []).includes(r)); if (!l.length) return '—';
+      const q = qtdDe(l), dias = diasDe(l);
+      return q ? `${U.num(q)}${semQtd(l) ? '+' : ''} <small class="mudo">em ${dias} ${dias === 1 ? 'dia' : 'dias'}</small>` : `${dias} ${dias === 1 ? 'dia' : 'dias'}`;
+    };
+    const imps = db.config.redes.map(importadoRede).filter((v) => v != null);
+    const diasStories = diasDe(storyPosts), qtdStories = qtdDe(storyPosts), faltaQtd = semQtd(storyPosts);
+    const kpiStories = imps.length ? { n: U.num(Math.max(...imps)), t: 'stories publicados (dados do Meta)' }
+      : qtdStories ? { n: U.num(qtdStories) + (faltaQtd ? '+' : ''), t: `stories em ${diasStories} ${diasStories === 1 ? 'dia' : 'dias'} de culto e programação` }
+      : { n: String(diasStories), t: diasStories === 1 ? 'dia com stories' : 'dias com stories (cultos e programações)' };
+    const totalStories = storyPosts.length + imps.length;
     const dems = db.demandas.filter((d) => !d.avulsa && dentro(pedidoEm(d)));
     const ent = db.demandas.filter((d) => d.status === 'Concluída' && dentro((d.concluidaEm || '').slice(0, 10))).sort((a, b) => (a.concluidaEm || '').localeCompare(b.concluidaEm || ''));
     const and = db.demandas.filter((d) => ABERTAS.includes(d.status) && pedidoEm(d) <= fim).sort((a, b) => (a.prazoPublicacao || '9').localeCompare(b.prazoPublicacao || '9'));
     const foraPrazo = dems.filter(foraDoPrazo).length;
+    // Uma linha por demanda: entregues no período primeiro (por data de entrega), depois as que estão em andamento (por prazo)
+    const lista = [...ent, ...and.filter((d) => !ent.includes(d))];
     const eventosDiv = db.eventos.filter((e) => dentro(e.data) && e.tipo === 'evento');
     const divulgados = eventosDiv.filter((e) => db.posts.some((p) => p.eventoId === e.id && p.status === 'Publicado'));
     const conta = (lista, chave) => { const o = {}; lista.forEach((x) => { const k = chave(x); if (k) o[k] = (o[k] || 0) + 1; }); return Object.entries(o).sort((a, b) => b[1] - a[1]); };
@@ -1474,7 +1524,7 @@
     return `${cabRel('Relatório de Comunicação ao Conselho', `Período: ${U.fmt(ini, { ano: true })} a ${U.fmt(fim, { ano: true })}`)}
       <section><h2>Resumo do período</h2><div class="kpis rel">
         <div class="kpi"><strong>${posts.length}</strong><span>publicações (feed, vídeos e episódios)</span></div>
-        <div class="kpi"><strong>${totalStories}</strong><span>stories</span></div>
+        <div class="kpi"><strong>${kpiStories.n}</strong><span>${kpiStories.t}</span></div>
         <div class="kpi"><strong>${dems.length}</strong><span>demandas recebidas</span></div>
         <div class="kpi"><strong>${ent.length}</strong><span>artes, materiais e demandas entregues</span></div>
         <div class="kpi"><strong>${divulgados.length}</strong><span>de ${eventosDiv.length} programações divulgadas</span></div>
@@ -1483,10 +1533,11 @@
 
       <section><h2>Redes sociais</h2>
         <h3>Seguidores e publicações</h3>
-        ${tab(['Rede', 'n:Início', 'n:Fim', 'n:Crescimento', 'n:Publicações', 'n:Stories'], db.config.redes.map((r) => { const a = segIni(r), b = segFim(r), d = temNum(a) && temNum(b) ? b - a : null; return [esc(r), U.num(a), U.num(b), d == null ? '—' : (d >= 0 ? '+' : '') + U.num(d), String(posts.filter((p) => (p.redes || []).includes(r)).length), String(storiesRede(r) || '—')]; }), '')}
+        ${tab(['Rede', 'n:Início', 'n:Fim', 'n:Crescimento', 'n:Publicações', 'n:Stories'], db.config.redes.map((r) => { const a = segIni(r), b = segFim(r), d = temNum(a) && temNum(b) ? b - a : null; return [esc(r), U.num(a), U.num(b), d == null ? '—' : (d >= 0 ? '+' : '') + U.num(d), String(posts.filter((p) => (p.redes || []).includes(r)).length), storiesRede(r)]; }), '')}
         ${db.config.redes.map(numerosRede).join('') ? `<h3 class="sub">Números do período</h3>${db.config.redes.map(numerosRede).join('')}` : ''}
         <h3>Formatos publicados</h3>
-        ${pubs.length || totalStories ? tab(['Formato', 'n:Quantidade'], [...conta(posts, (p) => p.formato || 'Outro'), ...(totalStories ? [['Stories', totalStories]] : [])].map(([f, n]) => [esc(f), String(n)])) : '<p class="mudo">Nenhuma publicação registrada.</p>'}
+        ${pubs.length || totalStories ? tab(['Formato', 'n:Quantidade'], [...conta(posts, (p) => p.formato || 'Outro'), ].map(([f, n]) => [esc(f), String(n)]).concat(totalStories ? [[imps.length ? 'Stories' : `Stories <small class="mudo">(${diasStories} ${diasStories === 1 ? 'dia' : 'dias'})</small>`, qtdStories ? kpiStories.n : '—']] : [])) : '<p class="mudo">Nenhuma publicação registrada.</p>'}
+        ${!imps.length && faltaQtd ? `<p class="mudo nota nao-imprime">${faltaQtd === 1 ? '1 registro de stories está' : `${faltaQtd} registros de stories estão`} sem a quantidade. Abra o post de stories no calendário e preencha "Quantos stories?" (ou importe os números do Meta em Métricas) para o relatório mostrar o total.</p>` : ''}
       </section>
 
       ${publicoHTML() ? `<section><h2>Quem nos acompanha</h2>${publicoHTML()}</section>` : ''}
@@ -1501,15 +1552,15 @@
       <section><h2>Demandas</h2>
         <p>${dems.length ? `Foram recebidas <b>${dems.length}</b> ${dems.length === 1 ? 'demanda' : 'demandas'} no período${foraPrazo ? `, ${foraPrazo === 1 ? 'sendo que' : 'das quais'} <b>${foraPrazo}</b> ${foraPrazo === 1 ? 'chegou' : 'chegaram'} com menos de ${db.config.prazoMinimoDias} dias de antecedência` : ''}.` : 'Nenhuma demanda recebida no período.'}
           ${ent.length ? ` ${ent.length === 1 ? 'Foi entregue' : 'Foram entregues'} <b>${ent.length}</b> ${ent.length === 1 ? 'item' : 'itens'}: ${conta(ent, (d) => nomeTipoCurto(d.tipo)).map(([t, n]) => `${esc(t.toLowerCase())} (${n})`).join(', ')}.` : ''}</p>
-        ${dems.length ? `<h3>Recebidas no período</h3>${tab(['Pedido em', 'Demanda', 'Ministério', 'Situação'], [...dems].sort((a, b) => pedidoEm(a).localeCompare(pedidoEm(b))).map((d) => {
-          const resumo = [nomeTipoCurto(d.tipo), (d.objetivo || d.textoBase || '').replace(/\s+/g, ' ').trim(), d.prazoPublicacao ? `${rotuloPrazo(d).toLowerCase()} ${U.fmt(d.prazoPublicacao)}` : '', foraDoPrazo(d) ? 'pedida fora do prazo mínimo' : ''].filter(Boolean);
+        ${lista.length ? `<h3>Demandas do período</h3>${tab(['Demanda', 'Ministério', 'Pedido em', 'Situação'], lista.map((d) => {
+          const entregue = d.status === 'Concluída';
+          const resumo = [nomeTipoCurto(d.tipo), (d.objetivo || d.textoBase || '').replace(/\s+/g, ' ').trim(), d.quantidade ? `quantidade: ${d.quantidade}` : '', foraDoPrazo(d) ? 'pedida fora do prazo mínimo' : ''].filter(Boolean);
           const curto = (t) => (t.length > 140 ? t.slice(0, 137).replace(/\s\S*$/, '') + '…' : t);
-          return [`<span class="nw">${U.fmt(pedidoEm(d))}</span>`, `<b>${esc(d.titulo)}</b><br><small class="mudo">${resumo.map((t) => esc(curto(t))).join(' · ')}</small>` + linksRel(d), esc(nomeMin(d)), esc(d.status === 'Concluída' ? `Entregue ${U.fmt(d.concluidaEm)}` : d.status)];
+          const situacao = entregue ? `<b>Entregue</b> ${U.fmt(d.concluidaEm)}` : `${esc(d.status)}${d.prazoPublicacao ? `<br><small class="mudo">${esc(rotuloPrazo(d).toLowerCase())} ${U.fmt(d.prazoPublicacao)}</small>` : ''}`;
+          return [`<b>${esc(d.titulo)}</b><br><small class="mudo">${resumo.map((t) => esc(curto(t))).join(' · ')}</small>` + linksRel(d), esc(nomeMin(d)), `<span class="nw">${d.avulsa ? '<small class="mudo">sem pedido formal</small>' : U.fmt(pedidoEm(d))}</span>`, `<span class="nw">${situacao}</span>`];
         }))}` : ''}
         ${(() => { const pm = {}; [...dems, ...ent].forEach((d) => { const m = nomeMin(d); pm[m] = pm[m] || { rec: new Set(), ent: new Set() }; if (dems.includes(d)) pm[m].rec.add(d.id); if (ent.includes(d)) pm[m].ent.add(d.id); });
           return Object.keys(pm).length ? `<h3>Por ministério e sociedade</h3>${tab(['Ministério', 'n:Recebidas', 'n:Entregues'], Object.entries(pm).sort((a, b) => b[1].rec.size + b[1].ent.size - a[1].rec.size - a[1].ent.size).map(([m, v]) => [esc(m), String(v.rec.size), String(v.ent.size)]))}` : ''; })()}
-        ${ent.length ? `<h3>Entregues</h3>${tab(['Entregue em', 'Item', 'Tipo', 'Ministério'], ent.map((d) => [`<span class="nw">${U.fmt(d.concluidaEm)}</span>`, esc(d.titulo) + (d.quantidade ? ` <small class="mudo">(${esc(d.quantidade)})</small>` : '') + (d.avulsa ? ' <small class="mudo">· sem pedido formal</small>' : '') + linksRel(d), esc(nomeTipoCurto(d.tipo)), esc(nomeMin(d))]))}` : ''}
-        ${and.length ? `<h3>Em andamento</h3>${tab(['Item', 'Ministério', 'Situação', 'Prazo'], and.map((d) => [esc(d.titulo) + linksRel(d), esc(nomeMin(d)), esc(d.status), `<span class="nw">${d.prazoPublicacao ? U.fmt(d.prazoPublicacao) : '—'}</span>`]))}` : ''}
         ${editavel(k + ':producoes', 'Comentário sobre as demandas e produções do período (opcional).')}
       </section>
 
@@ -1530,10 +1581,10 @@
     return ls.length ? `<br><small class="links-rel">Links: ${ls.map((l) => `<a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.rotulo || 'Link')}</a>`).join(' · ')}</small>` : '';
   }
   function textoCelula(c) {
-    if (!c.querySelector('.links-rel a')) return c.textContent.trim();
+    if (!c.querySelector('.links-rel a, br')) return c.textContent.trim();
     const k = c.cloneNode(true);
-    k.querySelectorAll('.links-rel').forEach((sm) => { sm.textContent = ' — Links: ' + [...sm.querySelectorAll('a')].map((a) => `${a.textContent.trim()}: ${a.getAttribute('href')}`).join(' · '); });
-    k.querySelectorAll('br').forEach((b) => b.replaceWith(' '));
+    k.querySelectorAll('.links-rel').forEach((sm) => { if (sm.previousElementSibling?.tagName === 'BR') sm.previousElementSibling.remove(); sm.textContent = ' — Links: ' + [...sm.querySelectorAll('a')].map((a) => `${a.textContent.trim()}: ${a.getAttribute('href')}`).join(' · '); });
+    k.querySelectorAll('br').forEach((b) => b.replaceWith(' · '));
     return k.textContent.replace(/\s+/g, ' ').trim();
   }
   function textoRelatorio() {
@@ -1763,6 +1814,20 @@
       d.status = 'Concluída'; d.concluidaEm = data === U.hoje() ? new Date().toISOString() : data + 'T12:00:00';
       salvar(`${nova ? 'Demanda concluída' : 'Data de entrega'}: ${d.titulo}`); UI.fechar(); UI.toast(nova ? `Demanda concluída em ${U.fmt(data)}.` : `Data de entrega alterada para ${U.fmt(data)}.`); render();
     },
+    'novo-link-util': () => editarLinkUtil(null),
+    'editar-link-util': (el) => editarLinkUtil(el.dataset.id),
+    'salvar-link-util': () => {
+      const f = $('#form-link-util'), o = UI.lerForm(f, [{ k: 'nome' }, { k: 'url' }, { k: 'categoria' }, { k: 'nota' }]);
+      if (!o.nome) { UI.toast('Dê um nome ao link.'); return; }
+      o.url = normUrl(o.url);
+      if (!urlValida(o.url)) { UI.toast('Esse link não parece válido. Cole o endereço completo.'); return; }
+      o.categoria = o.categoria || 'Outros';
+      db.linksUteis = db.linksUteis || [];
+      let l = db.linksUteis.find((x) => x.id === f.dataset.id);
+      if (!l) { l = { id: U.id(), criadoEm: new Date().toISOString() }; db.linksUteis.push(l); }
+      Object.assign(l, o); salvar(`Link útil: ${l.nome.slice(0, 50)}`); UI.fechar(); render();
+    },
+    'excluir-link-util': (el) => { if (!confirm('Excluir este link?')) return; db.linksUteis = linksUteis().filter((x) => x.id !== el.dataset.id); salvar('Exclui link útil'); UI.fechar(); render(); },
     'nova-rotina': () => editarRotina(null),
     'editar-rotina': (el) => editarRotina(el.dataset.id),
     'salvar-rotina': () => {
@@ -1926,6 +1991,7 @@
   function onChange(e) {
     const t = e.target;
     if (t.name === 'freq' && t.closest('#form-rotina')) { const f = $('#form-rotina'); f.className = f.className.replace(/freq-\S+/, 'freq-' + t.value); return; }
+    if (t.name === 'formato' && t.closest('#form-post')) { $('#form-post').classList.toggle('eh-stories', t.value === 'Stories'); return; }
     if (t.dataset.camada) { estado.camadas[t.dataset.camada] = t.checked; render(); return; }
     const fil = t.closest('[data-filtro]');
     if (fil && t.dataset.f) { const f = estado.filtros[fil.dataset.filtro]; f[t.dataset.f] = t.type === 'checkbox' ? t.checked : t.value; if (t.type !== 'search') render(); return; }

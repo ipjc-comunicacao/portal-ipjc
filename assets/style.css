@@ -512,3 +512,18 @@ button.rot-d:hover { border-color: var(--azul-claro); }
 @media print {
   .links-rel a::after { content: " (" attr(href) ")"; font-size: 8pt; color: #555; word-break: break-all; }
 }
+
+/* Stories: quantidade no registro do dia */
+#form-post:not(.eh-stories) .so-stories { display: none; }
+
+/* Links úteis */
+.lu-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 1rem; align-items: start; }
+.lu-lista { list-style: none; margin: 0; padding: 0; }
+.lu-item { display: grid; grid-template-columns: 1fr auto; gap: .2rem .6rem; align-items: center; padding: .65rem 0; border-top: 1px solid var(--linha, #e6e0d5); }
+.lu-item:first-child { border-top: 0; }
+.lu-link { text-decoration: none; color: var(--noite); display: flex; flex-direction: column; min-width: 0; }
+.lu-link b { overflow-wrap: anywhere; }
+.lu-link:hover b { text-decoration: underline; }
+.lu-link small { color: var(--profundo); font-size: .78rem; }
+.lu-acoes { display: flex; gap: .3rem; align-items: center; grid-row: 1; grid-column: 2; }
+.lu-nota { grid-column: 1 / -1; margin: 0; font-size: .85rem; }
