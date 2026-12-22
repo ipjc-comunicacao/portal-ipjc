@@ -9,7 +9,7 @@
   const STATUS_POST = ['Ideia', 'Em produção', 'Pronto', 'Agendado', 'Publicado', 'Cancelado'];
   const STATUS_DEM = ['Nova', 'Aguardando informações', 'Em produção', 'Concluída', 'Cancelada'];
   const ABERTAS = ['Nova', 'Aguardando informações', 'Em produção'];
-  const VERSAO = '22/12/2026 · impressão limpa';
+  const VERSAO = '22/12/2026 · PDF sem cabeçalho do navegador';
 
   const TIPOS = {
     evento: { nome: 'Divulgação de programação', prod: ['Arte de divulgação (feed)', 'Versão para stories', 'Lembrete na véspera ou no dia', 'Combinar cobertura do evento'] },
@@ -1049,8 +1049,9 @@
   function resumoPorChave(posts) {
     if (posts.length < 2) return '';
     const grupo = (k) => { const g = {}; posts.forEach((p) => { const c = p[k] || (k === 'linha' ? '(sem linha editorial)' : '(sem)'); (g[c] = g[c] || []).push(p); }); return Object.entries(g).map(([c, ps]) => ({ c, n: ps.length, media: Math.round(ps.reduce((s, p) => s + engaj(p), 0) / ps.length), alc: Math.round(ps.reduce((s, p) => s + (Number(p.metricas?.alcance) || 0), 0) / ps.length) })).sort((a, b) => b.media - a.media); };
-    const tab = (t, k) => `<div class="junto"><h4>${t}</h4><table class="tabela"><thead><tr><th></th><th class="n">Posts</th><th class="n">Média alcance</th><th class="n">Média interações</th></tr></thead><tbody>${grupo(k).map((g) => `<tr><td>${esc(g.c)}</td><td class="n">${g.n}</td><td class="n">${U.num(g.alc)}</td><td class="n">${U.num(g.media)}</td></tr>`).join('')}</tbody></table></div>`;
-    return `<div class="grade-2">${tab('Por formato', 'formato')}${tab('Por linha editorial', 'linha')}</div>`;
+    const tab = (t, k) => { const gs = grupo(k); const melhor = gs.find((g) => !/^\(sem/.test(g.c) && g.media > 0);
+      return `<div class="junto"><h4>${t}</h4><table class="tabela tab-melhor"><thead><tr><th></th><th class="n">Posts</th><th class="n">Média alcance</th><th class="n">Média interações</th></tr></thead><tbody>${gs.map((g) => `<tr${g === melhor ? ' class="melhor"' : ''}><td>${esc(g.c)}${g === melhor ? ' <span class="selo-melhor">Melhor resultado</span>' : ''}</td><td class="n">${g.n}</td><td class="n">${U.num(g.alc)}</td><td class="n">${U.num(g.media)}</td></tr>`).join('')}</tbody></table></div>`; };
+    return `${tab('Por formato', 'formato')}${tab('Por linha editorial', 'linha')}<p class="mudo nota">"Melhor resultado" é o que teve a maior média de interações por publicação (curtidas, comentários, compartilhamentos e salvamentos).</p>`;
   }
   // ---------- Sugestões automáticas (regras sobre os números do mês) ----------
   const DIAS_NOME = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
@@ -1730,8 +1731,9 @@
     return ls.length ? `<br><small class="links-rel">Links: ${ls.map((l) => `<a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.rotulo || 'Link')}</a>`).join(' · ')}</small>` : '';
   }
   function textoCelula(c) {
-    if (!c.querySelector('.links-rel a, br')) return c.textContent.trim();
+    if (!c.querySelector('.links-rel a, br, .selo-melhor')) return c.textContent.trim();
     const k = c.cloneNode(true);
+    k.querySelectorAll('.selo-melhor').forEach((x) => { x.textContent = ' (melhor resultado)'; });
     k.querySelectorAll('.links-rel').forEach((sm) => { if (sm.previousElementSibling?.tagName === 'BR') sm.previousElementSibling.remove(); sm.textContent = ' — Links: ' + [...sm.querySelectorAll('a')].map((a) => `${a.textContent.trim()}: ${a.getAttribute('href')}`).join(' · '); });
     k.querySelectorAll('br').forEach((b) => b.replaceWith(' · '));
     return k.textContent.replace(/\s+/g, ' ').trim();
@@ -1739,13 +1741,13 @@
   function textoRelatorio() {
     const el = $('#relatorio'); if (!el) return '';
     const linhas = [];
-    el.querySelectorAll('h1,h2,h3,p,.kpi,tr,.editavel,[data-texto]').forEach((n) => {
+    el.querySelectorAll('h1,h2,h3,h4,p,.kpi,tr,.editavel,[data-texto]').forEach((n) => {
       if (n.matches('[data-texto]')) { if (n.dataset.texto && !n.parentElement.closest('[data-texto]')) linhas.push(n.dataset.texto); return; }
       if (n.closest('details') || n.closest('[data-texto]')) return;
       if (n.matches('.kpi')) linhas.push(`• ${n.querySelector('strong').textContent} ${n.querySelector('span').textContent}`);
       else if (n.matches('h1')) linhas.push(`*${n.textContent.trim()}*`);
       else if (n.matches('h2')) linhas.push(`\n*${n.textContent.trim()}*`);
-      else if (n.matches('h3')) linhas.push(`_${n.textContent.trim()}_`);
+      else if (n.matches('h3, h4')) linhas.push(`_${n.textContent.trim()}_`);
       else if (n.matches('tr')) { if (n.closest('thead')) return; linhas.push('- ' + [...n.children].map(textoCelula).filter(Boolean).join(' | ')); }
       else if (n.textContent.trim() && !n.closest('.kpi')) linhas.push(n.textContent.trim());
     });

@@ -332,7 +332,8 @@ body.com-modal { overflow: hidden; }
 
 /* ---------- Impressão ---------- */
 @media print {
-  @page { size: A4; margin: 14mm; }
+  /* Margem zero: o navegador fica sem espaço para imprimir nome do site, data e link. O espaço fica dentro da folha, repetido em cada página. */
+  @page { size: A4; margin: 0; }
   body { background: #fff; font-size: 11pt; }
   .lateral, .topo, .abas, .fab, .nao-imprime, .g-tabela, .toast, .modal-fundo { display: none !important; }
   body, .app, main { padding-bottom: 0 !important; margin-bottom: 0 !important; }
@@ -340,7 +341,7 @@ body.com-modal { overflow: hidden; }
   .mets, .pub-redes { break-inside: auto; }
   .junto, .tabela.compacta { break-inside: avoid; }
   .app { display: block; } main { padding: 0; max-width: none; }
-  .folha { box-shadow: none; padding: 0; max-width: none; }
+  .folha { box-shadow: none; padding: 14mm 14mm; max-width: none; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
   .editavel { border: 0; padding: 0; } .editavel:empty { display: none; }
   .quebra { break-before: page; }
   .tabela tr, .kpi, .grafico { break-inside: avoid; }
@@ -577,3 +578,8 @@ small.explica { font-size: .8em; line-height: 1.3; display: inline-block; max-wi
 .pb-trilho i { display: block; height: 100%; background: var(--petroleo); border-radius: 0 4px 4px 0; }
 .pb-v { text-align: right; font-variant-numeric: tabular-nums; color: var(--texto); }
 @media print { .met, .pb-m, .pb-h, .pb-trilho i { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+
+/* O que funcionou melhor: destaque do melhor */
+.tab-melhor { margin-bottom: 1.2rem; }
+.tab-melhor tr.melhor td { background: var(--creme); font-weight: 600; }
+.selo-melhor { display: inline-block; margin-left: .5rem; padding: .1rem .55rem; border-radius: 99px; background: var(--verde-escuro); color: #fff; font-size: .72em; font-weight: 600; letter-spacing: .02em; vertical-align: 1px; white-space: nowrap; }
