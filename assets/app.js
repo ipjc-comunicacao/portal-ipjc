@@ -9,7 +9,7 @@
   const STATUS_POST = ['Ideia', 'Em produção', 'Pronto', 'Agendado', 'Publicado', 'Cancelado'];
   const STATUS_DEM = ['Nova', 'Aguardando informações', 'Em produção', 'Concluída', 'Cancelada'];
   const ABERTAS = ['Nova', 'Aguardando informações', 'Em produção'];
-  const VERSAO = '22/12/2026 · importação por rede';
+  const VERSAO = '22/12/2026 · público só com gênero';
 
   const TIPOS = {
     evento: { nome: 'Divulgação de programação', prod: ['Arte de divulgação (feed)', 'Versão para stories', 'Lembrete na véspera ou no dia', 'Combinar cobertura do evento'] },
@@ -1553,6 +1553,7 @@
       const mulheres = x.idade.reduce((s, [, w]) => s + (Number(w) || 0), 0);
       return `<h3>${esc(r)} <small class="mudo">dados de ${U.fmt(x.atualizadoEm, { ano: true })}</small></h3>
         ${x.cidades.length ? `<p><b>Principais cidades:</b> ${x.cidades.slice(0, 5).map(([c, v]) => `${esc(c)} (${String(v).replace('.', ',')}%)`).join(', ')}.</p>` : ''}
+        ${!x.idade.length && x.genero ? `<p><b>Gênero:</b> ${String(x.genero[0]).replace('.', ',')}% mulheres e ${String(x.genero[1]).replace('.', ',')}% homens.</p>` : ''}
         ${x.idade.length ? `<p><b>Gênero:</b> ${Math.round(mulheres / tot * 100)}% mulheres e ${100 - Math.round(mulheres / tot * 100)}% homens.</p>
         <table class="tabela compacta"><thead><tr><th>Faixa etária</th><th class="n">Mulheres</th><th class="n">Homens</th><th class="n">Total</th></tr></thead><tbody>${x.idade.map(([f, w, m]) => `<tr><td>${esc(f)}</td><td class="n">${String(w).replace('.', ',')}%</td><td class="n">${String(m).replace('.', ',')}%</td><td class="n"><b>${String(Math.round(((Number(w) || 0) + (Number(m) || 0)) * 10) / 10).replace('.', ',')}%</b></td></tr>`).join('')}</tbody></table>` : ''}`; }).join('');
   }
