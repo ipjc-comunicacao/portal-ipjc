@@ -9,24 +9,26 @@
   const STATUS_POST = ['Ideia', 'Em produção', 'Pronto', 'Agendado', 'Publicado', 'Cancelado'];
   const STATUS_DEM = ['Nova', 'Aguardando informações', 'Em produção', 'Concluída', 'Cancelada'];
   const ABERTAS = ['Nova', 'Aguardando informações', 'Em produção'];
-  const VERSAO = '22/12/2026 · links úteis e stories';
+  const VERSAO = '22/12/2026 · novos nomes dos tipos';
 
   const TIPOS = {
-    evento: { nome: 'Divulgação de evento / programação', prod: ['Arte de divulgação (feed)', 'Versão para stories', 'Lembrete na véspera ou no dia', 'Combinar cobertura do evento'] },
-    aviso: { nome: 'Aviso / comunicado', prod: ['Texto aprovado', 'Arte do aviso'] },
-    campanha: { nome: 'Campanha / série de posts', prod: ['Planejamento da série (quantos posts e datas)', 'Identidade visual da campanha', 'Todos os posts da série no calendário'] },
-    cobertura: { nome: 'Cobertura (fotos / vídeo)', prod: ['Responsável pelas fotos confirmado', 'Fotos selecionadas e tratadas', 'Autorização de imagem conferida (principalmente crianças)', 'Post de cobertura publicado'] },
-    video: { nome: 'Vídeo / Reels', prod: ['Roteiro aprovado', 'Gravação', 'Edição e legendas no vídeo', 'Capa do vídeo'] },
+    evento: { nome: 'Divulgação de programação', prod: ['Arte de divulgação (feed)', 'Versão para stories', 'Lembrete na véspera ou no dia', 'Combinar cobertura do evento'] },
+    aviso: { nome: 'Avisos ou comunicados', prod: ['Texto aprovado', 'Arte do aviso'] },
+    campanha: { nome: 'Campanha', prod: ['Planejamento da série (quantos posts e datas)', 'Identidade visual da campanha', 'Todos os posts da série no calendário'] },
+    cobertura: { nome: 'Cobertura (fotos/vídeo)', prod: ['Responsável pelas fotos confirmado', 'Fotos selecionadas e tratadas', 'Autorização de imagem conferida (principalmente crianças)', 'Post de cobertura publicado'] },
+    video: { nome: 'Vídeo', prod: ['Roteiro aprovado', 'Gravação', 'Edição e legendas no vídeo', 'Capa do vídeo'] },
+    reels: { nome: 'Reels', prod: ['Ideia ou roteiro aprovado', 'Gravação (vertical, 9:16)', 'Edição: cortes, textos na tela e áudio', 'Capa do Reels'] },
     transmissao: { oculto: true, nome: 'Transmissão / culto no YouTube', prod: ['Thumbnail', 'Título e descrição no YouTube', 'Cortes para Reels/Shorts'] },
     podcast: { oculto: true, nome: 'Episódio no Spotify (sermão / podcast)', prod: ['Áudio tratado', 'Capa do episódio', 'Título e descrição', 'Publicado no Spotify'] },
-    homenagem: { nome: 'Homenagem / data especial', prod: ['Fotos recebidas', 'Texto da homenagem revisado', 'Arte criada'] },
-    formulario: { nome: 'Formulário / inscrição', prod: ['Perguntas e campos definidos com quem pediu', 'Formulário criado (Google Forms ou outro)', 'Teste de preenchimento feito', 'Respostas ligadas a uma planilha e compartilhadas com o responsável', 'Link enviado a quem pediu', 'Link divulgado onde combinado (redes, WhatsApp, avisos)', 'Formulário fechado no prazo'] },
-    impresso: { nome: 'Material impresso (banner, faixa, cartaz, flyer)', fisico: true, prod: ['Medidas, quantidade e local de uso confirmados', 'Arte criada no tamanho final (sangria e margem de segurança)', 'Arquivo fechado para a gráfica (PDF, CMYK, 300 dpi)', 'Orçamento aprovado', 'Prova aprovada pelo solicitante', 'Enviado para a gráfica', 'Material entregue ou retirado'] },
-    lembranca: { nome: 'Lembrança / brinde', fisico: true, prod: ['Quantidade e público confirmados', 'Orçamento aprovado', 'Arte da tag, etiqueta ou cartão criada', 'Pedido feito ao fornecedor (ou impressão)', 'Montagem e embalagem', 'Entregue ao ministério'] },
+    homenagem: { nome: 'Homenagem e/ou data especial', prod: ['Fotos recebidas', 'Texto da homenagem revisado', 'Arte criada'] },
+    formulario: { nome: 'Formulário e/ou inscrição', prod: ['Perguntas e campos definidos com quem pediu', 'Formulário criado (Google Forms ou outro)', 'Teste de preenchimento feito', 'Respostas ligadas a uma planilha e compartilhadas com o responsável', 'Link enviado a quem pediu', 'Link divulgado onde combinado (redes, WhatsApp, avisos)', 'Formulário fechado no prazo'] },
+    impresso: { nome: 'Material impresso', fisico: true, prod: ['Medidas, quantidade e local de uso confirmados', 'Arte criada no tamanho final (sangria e margem de segurança)', 'Arquivo fechado para a gráfica (PDF, CMYK, 300 dpi)', 'Orçamento aprovado', 'Prova aprovada pelo solicitante', 'Enviado para a gráfica', 'Material entregue ou retirado'] },
+    lembranca: { nome: 'Lembrança e/ou brinde', fisico: true, prod: ['Quantidade e público confirmados', 'Orçamento aprovado', 'Arte da tag, etiqueta ou cartão criada', 'Pedido feito ao fornecedor (ou impressão)', 'Montagem e embalagem', 'Entregue ao ministério'] },
     certificado: { nome: 'Certificados', fisico: true, prod: ['Dados de cada pessoa conferidos (nome completo, pais, data e pastor)', 'Modelo e local certos (sede ou congregação)', 'Texto ajustado para cada pessoa (recebido / recebida)', 'Um certificado por pessoa gerado', 'Assinaturas do presidente e do secretário do Conselho', 'Impressos ou enviados em PDF'] },
-    boletim: { nome: 'Boletim mensal', fisico: true, prod: ['Devocional do pastor recebido', 'Avisos de todos os ministérios recebidos', 'Agenda do mês conferida com a programação', 'Diagramação no modelo do boletim', 'Revisão (datas, horários, nomes)', 'Aprovado pelo pastor', 'Impresso ou PDF enviado nos grupos'] },
-    apresentacao: { nome: 'Slides / telão (avisos, cultos, eventos)', fisico: true, prod: ['Conteúdo recebido', 'Slides no modelo da IPJC (16:9)', 'Arquivo enviado à equipe de projeção'] },
-    arte: { nome: 'Arte avulsa / outro', prod: ['Peça criada'] },
+    boletim: { nome: 'Boletim', fisico: true, prod: ['Devocional do pastor recebido', 'Avisos de todos os ministérios recebidos', 'Agenda do mês conferida com a programação', 'Diagramação no modelo do boletim', 'Revisão (datas, horários, nomes)', 'Aprovado pelo pastor', 'Impresso ou PDF enviado nos grupos'] },
+    apresentacao: { nome: 'Slides/telão', fisico: true, prod: ['Conteúdo recebido', 'Slides no modelo da IPJC (16:9)', 'Arquivo enviado à equipe de projeção'] },
+    arte: { nome: 'Arte avulsa', prod: ['Peça criada'] },
+    outro: { nome: 'Outros', prod: ['Combinado com quem pediu o que será entregue', 'Entrega feita'] },
   };
   const ehFisico = (tipo) => !!TIPOS[tipo]?.fisico;
   const tiposAtivos = (atual) => Object.entries(TIPOS).filter(([k, t]) => !t.oculto || k === atual);
@@ -78,7 +80,7 @@
     { k: 'inscricao', l: 'Inscrição: como, onde e até quando', lTipo: { formulario: 'Até quando o formulário fica aberto' }, tipos: ['evento', 'campanha', 'formulario'], g: 'detalhes' },
     { k: 'perguntas', l: 'Perguntas / informações que o formulário deve coletar', t: 'area', rows: 3, tipos: ['formulario'], obrig: ['formulario'], ph: 'Ex.: nome completo, telefone, idade, se tem restrição alimentar', g: 'detalhes', larg: true },
     { k: 'respostasPara', l: 'Quem recebe as respostas', tipos: ['formulario'], g: 'detalhes' },
-    { k: 'convidado', l: 'Preletor / convidado (nome completo e título)', tipos: ['evento', 'transmissao', 'podcast', 'video'], g: 'detalhes' },
+    { k: 'convidado', l: 'Preletor / convidado (nome completo e título)', tipos: ['evento', 'transmissao', 'podcast', 'video', 'reels'], g: 'detalhes' },
     { k: 'homenageado', l: 'Quem será homenageado', tipos: ['homenagem'], obrig: ['homenagem'], g: 'detalhes' },
     { k: 'cargaHoraria', l: 'Curso / evento e carga horária', tipos: ['certificado'], se: certOutro, ph: 'Ex.: Curso de Noivos, 12 horas', g: 'detalhes' },
     { k: 'assinaturas', l: 'Quem assina', tipos: ['certificado'], se: certOutro, ph: 'Ex.: Rev. Fulano e presidente da UMP', g: 'detalhes' },
