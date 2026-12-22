@@ -9,7 +9,7 @@
   const STATUS_POST = ['Ideia', 'Em produção', 'Pronto', 'Agendado', 'Publicado', 'Cancelado'];
   const STATUS_DEM = ['Nova', 'Aguardando informações', 'Em produção', 'Concluída', 'Cancelada'];
   const ABERTAS = ['Nova', 'Aguardando informações', 'Em produção'];
-  const VERSAO = '22/12/2026 · relatórios separados';
+  const VERSAO = '23/12/2026 · sem relatórios na visualização';
 
   const TIPOS = {
     evento: { nome: 'Divulgação de programação', prod: ['Arte de divulgação (feed)', 'Versão para stories', 'Lembrete na véspera ou no dia', 'Combinar cobertura do evento'] },
@@ -246,11 +246,10 @@
       version: 1, visao: true, nomes: (db.config.acessos?.usuarios || []).map((u) => u.nome),
       config: pega(db.config, ['redes', 'linhas', 'formatos', 'ministerios', 'prazoMinimoDias']),
       eventos: db.eventos, temas: db.temas, rotinas: db.rotinas || [], linksUteis: db.linksUteis || [], datasCustom: db.datasCustom, datasOcultas: db.datasOcultas, datasNotas: db.datasNotas || {},
-      metricas: db.metricas, publico: db.publico || {}, relNotas: db.relNotas || {},
-      meses: Object.fromEntries(Object.entries(db.meses || {}).map(([m, n]) => [m, pega(n, ['funcionou', 'naoFuncionou', 'proximos'])])),
+      // Relatórios não aparecem para quem só visualiza: métricas do mês, público e anotações não vão para o arquivo dela.
       eventosComDemanda: [...new Set(db.demandas.filter((d) => d.eventoId && d.status !== 'Cancelada').map((d) => d.eventoId))],
       posts: db.posts.filter((p) => p.status !== 'Cancelado').map((p) => pega(p, ['id', 'titulo', 'data', 'hora', 'redes', 'formato', 'status', 'linha', 'legenda', 'link', 'demandaId', 'eventoId', 'dataComemorativa', 'metricas', 'metricasRede', 'qtdStories'])),
-      // todas as demandas (o relatório pode cobrir qualquer período); a lista da Nathalia abre nas abertas. Contato não vai.
+      // todas as demandas; a lista da Nathalia abre nas abertas. Contato não vai.
       demandas: db.demandas.map((d) => pega(d, ['id', 'avulsa', 'titulo', 'tipo', 'ministerio', 'ministerioOutro', 'solicitante', 'status', 'prazoPublicacao', 'solicitadoEm', 'criadoEm', 'objetivo', 'publico', 'vaiParaRedes', 'redes', 'formatos', 'textoBase', 'versiculo', 'tamanho', 'quantidade', 'material', 'localUso', 'links', 'concluidaEm', 'edicao', 'devocional', 'prazoAvisos', 'boletimFormato', 'ministeriosAvisos', 'avisos', 'perguntas', 'respostasPara', 'finalidade', 'vagas', 'ondeDivulgar', 'certModelo', 'certLocal', 'certEntrega', 'oficiante', 'pessoas', 'listaNomes', 'cargaHoraria', 'assinaturas', 'dataEvento', 'horaEvento', 'local', 'eventoId', 'check'])),
     };
   }
@@ -289,8 +288,8 @@
         ${(d.links || []).length ? `<section class="cartao cartao-links"><h3>Links da entrega</h3>${linksHTML(d, false)}</section>` : ''}
         ${posts.length ? `<section class="cartao"><h3>Posts desta demanda</h3><ul class="lista-simples">${posts.map((p) => `<li><button class="link" data-acao="editar-post" data-id="${p.id}">${esc(p.titulo)}</button> <small class="mudo">${U.fmt(p.data)} · ${esc(p.status)}</small></li>`).join('')}</ul></section>` : ''}</div></div>`;
   }
-  const ACOES_LEITOR = ['mes', 'vista-cal', 'editar-post', 'sair', 'menu', 'fechar', 'copiar', 'ano-datas', 'cat-datas', 'ir-mes-datas', 'imprimir', 'copiar-relatorio', 'periodo'];
-  const ROTAS_LEITOR = ['painel', 'calendario', 'programacao', 'demandas', 'rotinas', 'links', 'publicacoes', 'datas', 'relatorios'];
+  const ACOES_LEITOR = ['mes', 'vista-cal', 'editar-post', 'sair', 'menu', 'fechar', 'copiar', 'ano-datas', 'cat-datas', 'ir-mes-datas'];
+  const ROTAS_LEITOR = ['painel', 'calendario', 'programacao', 'demandas', 'rotinas', 'links', 'publicacoes', 'datas'];
   const podeVer = (r) => !leitor || ROTAS_LEITOR.includes(r);
   const temDemanda = (evId) => (leitor ? (db.eventosComDemanda || []).includes(evId) : db.demandas.some((d) => d.eventoId === evId && d.status !== 'Cancelada'));
 
