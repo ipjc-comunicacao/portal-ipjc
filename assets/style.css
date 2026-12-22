@@ -334,7 +334,11 @@ body.com-modal { overflow: hidden; }
 @media print {
   @page { size: A4; margin: 14mm; }
   body { background: #fff; font-size: 11pt; }
-  .lateral, .topo, .nao-imprime, .g-tabela, .toast { display: none !important; }
+  .lateral, .topo, .abas, .fab, .nao-imprime, .g-tabela, .toast, .modal-fundo { display: none !important; }
+  body, .app, main { padding-bottom: 0 !important; margin-bottom: 0 !important; }
+  h2, h3 { break-after: avoid; } section { break-inside: auto; }
+  .mets, .pub-redes { break-inside: auto; }
+  .junto, .tabela.compacta { break-inside: avoid; }
   .app { display: block; } main { padding: 0; max-width: none; }
   .folha { box-shadow: none; padding: 0; max-width: none; }
   .editavel { border: 0; padding: 0; } .editavel:empty { display: none; }

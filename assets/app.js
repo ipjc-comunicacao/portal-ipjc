@@ -9,7 +9,7 @@
   const STATUS_POST = ['Ideia', 'Em produção', 'Pronto', 'Agendado', 'Publicado', 'Cancelado'];
   const STATUS_DEM = ['Nova', 'Aguardando informações', 'Em produção', 'Concluída', 'Cancelada'];
   const ABERTAS = ['Nova', 'Aguardando informações', 'Em produção'];
-  const VERSAO = '22/12/2026 · relatório explicado';
+  const VERSAO = '22/12/2026 · impressão limpa';
 
   const TIPOS = {
     evento: { nome: 'Divulgação de programação', prod: ['Arte de divulgação (feed)', 'Versão para stories', 'Lembrete na véspera ou no dia', 'Combinar cobertura do evento'] },
@@ -1048,8 +1048,8 @@
   }
   function resumoPorChave(posts) {
     if (posts.length < 2) return '';
-    const grupo = (k) => { const g = {}; posts.forEach((p) => { const c = p[k] || '(sem)'; (g[c] = g[c] || []).push(p); }); return Object.entries(g).map(([c, ps]) => ({ c, n: ps.length, media: Math.round(ps.reduce((s, p) => s + engaj(p), 0) / ps.length), alc: Math.round(ps.reduce((s, p) => s + (Number(p.metricas?.alcance) || 0), 0) / ps.length) })).sort((a, b) => b.media - a.media); };
-    const tab = (t, k) => `<div><h4>${t}</h4><table class="tabela"><thead><tr><th></th><th class="n">Posts</th><th class="n">Média alcance</th><th class="n">Média interações</th></tr></thead><tbody>${grupo(k).map((g) => `<tr><td>${esc(g.c)}</td><td class="n">${g.n}</td><td class="n">${U.num(g.alc)}</td><td class="n">${U.num(g.media)}</td></tr>`).join('')}</tbody></table></div>`;
+    const grupo = (k) => { const g = {}; posts.forEach((p) => { const c = p[k] || (k === 'linha' ? '(sem linha editorial)' : '(sem)'); (g[c] = g[c] || []).push(p); }); return Object.entries(g).map(([c, ps]) => ({ c, n: ps.length, media: Math.round(ps.reduce((s, p) => s + engaj(p), 0) / ps.length), alc: Math.round(ps.reduce((s, p) => s + (Number(p.metricas?.alcance) || 0), 0) / ps.length) })).sort((a, b) => b.media - a.media); };
+    const tab = (t, k) => `<div class="junto"><h4>${t}</h4><table class="tabela"><thead><tr><th></th><th class="n">Posts</th><th class="n">Média alcance</th><th class="n">Média interações</th></tr></thead><tbody>${grupo(k).map((g) => `<tr><td>${esc(g.c)}</td><td class="n">${g.n}</td><td class="n">${U.num(g.alc)}</td><td class="n">${U.num(g.media)}</td></tr>`).join('')}</tbody></table></div>`;
     return `<div class="grade-2">${tab('Por formato', 'formato')}${tab('Por linha editorial', 'linha')}</div>`;
   }
   // ---------- Sugestões automáticas (regras sobre os números do mês) ----------
@@ -1551,17 +1551,34 @@
     const ant = U.mesAnterior(mes);
     const linhaVar = (a, b) => { const v = U.pct(a, b); return v == null ? '<td class="n mudo">—</td>' : `<td class="n ${v >= 0 ? 'sobe' : 'desce'}">${v >= 0 ? '+' : ''}${v.toFixed(1).replace('.', ',')}%</td>`; };
     const ultimos = []; let x = mes; for (let i = 0; i < 6; i++) { ultimos.unshift(x); x = U.mesAnterior(x); }
+    const temNum = (v) => v !== '' && v != null && !isNaN(v);
+    // Só entram as redes com algum número neste mês ou no anterior
+    const comDados = (r) => [mes, ant].some((m) => Object.entries(reg(r, m)).some(([k, v]) => !['mes', 'rede'].includes(k) && temNum(v)));
+    const redesOk = db.config.redes.filter(comDados), semDados = db.config.redes.filter((r) => !comDados(r));
+    const meta = redesOk.filter((r) => ['Instagram', 'Facebook'].includes(r)), outras = redesOk.filter((r) => !meta.includes(r));
+    const tabelaRede = (r) => `<h3>${esc(r)}</h3><table class="tabela"><thead><tr><th>Métrica</th><th class="n">${esc(U.nomeMes(ant))}</th><th class="n">${esc(U.nomeMes(mes))}</th><th class="n">Variação</th></tr></thead><tbody>
+        ${camposMet(r).filter(([k]) => temNum(reg(r, mes)[k]) || temNum(reg(r, ant)[k])).map(([k, l]) => `<tr><td>${esc(l)}${explica(r, k) ? `<br><small class="mudo explica">${esc(explica(r, k))}</small>` : ''}</td><td class="n">${U.num(reg(r, ant)[k])}</td><td class="n"><b>${U.num(reg(r, mes)[k])}</b></td>${linhaVar(reg(r, mes)[k], reg(r, ant)[k])}</tr>`).join('')}</tbody></table>`;
+    // Evolução de seguidores: tabela com os meses que têm registro; gráfico só para redes com 2 ou mais meses
+    const mesesSeg = ultimos.filter((m) => db.config.redes.some((r) => temNum(reg(r, m).seguidores)));
+    const redesSeg = db.config.redes.filter((r) => mesesSeg.some((m) => temNum(reg(r, m).seguidores)));
+    const evolucao = !mesesSeg.length ? '' : `<section class="${mesesSeg.length < 2 ? 'nao-imprime' : ''}"><h2>Evolução de seguidores</h2>
+      <table class="tabela compacta"><thead><tr><th>Rede</th>${mesesSeg.map((m) => `<th class="n">${esc(U.MESES[+m.slice(5) - 1].slice(0, 3))}/${m.slice(2, 4)}</th>`).join('')}${mesesSeg.length > 1 ? '<th class="n">Crescimento</th>' : ''}</tr></thead><tbody>
+      ${redesSeg.map((r) => { const vs = mesesSeg.map((m) => reg(r, m).seguidores); const ok = vs.filter(temNum); const d = ok.length > 1 ? ok[ok.length - 1] - ok[0] : null;
+        return `<tr><td>${esc(r)}</td>${vs.map((v) => `<td class="n">${U.num(v)}</td>`).join('')}${mesesSeg.length > 1 ? `<td class="n">${d == null ? '—' : `${d >= 0 ? '+' : ''}${U.num(d)}`}</td>` : ''}</tr>`; }).join('')}</tbody></table>
+      ${mesesSeg.length < 2 ? '<p class="mudo nota">O gráfico de evolução aparece a partir do segundo mês registrado.</p>'
+        : `<div class="graficos">${redesSeg.filter((r) => mesesSeg.filter((m) => temNum(reg(r, m).seguidores)).length > 1).map((r) => UI.barras(mesesSeg.map((m) => ({ rotulo: U.MESES[+m.slice(5) - 1].slice(0, 3), dica: U.nomeMes(m), valor: reg(r, m).seguidores })), { titulo: r, altura: 140 })).join('')}</div>`}</section>`;
     return `${cabRel('Relatório de redes sociais', U.nomeMesCap(mes))}
       <section><h2>Resumo</h2><div class="kpis rel">
         <div class="kpi"><strong>${posts.length}</strong><span>publicações</span></div>
-        ${db.config.redes.map((r) => { const v = reg(r, mes).seguidores; const d = v !== '' && v != null && reg(r, ant).seguidores ? v - reg(r, ant).seguidores : null; return `<div class="kpi"><strong>${U.num(v)}</strong><span>${r === 'YouTube' ? 'inscritos' : 'seguidores'} no ${esc(r)}${d != null ? ` (${d >= 0 ? '+' : ''}${U.num(d)})` : ''}</span></div>`; }).join('')}
+        ${db.config.redes.filter((r) => temNum(reg(r, mes).seguidores)).map((r) => { const v = reg(r, mes).seguidores; const d = v !== '' && v != null && reg(r, ant).seguidores ? v - reg(r, ant).seguidores : null; return `<div class="kpi"><strong>${U.num(v)}</strong><span>${r === 'YouTube' ? 'inscritos' : 'seguidores'} no ${esc(r)}${d != null ? ` (${d >= 0 ? '+' : ''}${U.num(d)})` : ''}</span></div>`; }).join('')}
       </div>${notaSeguidores(mes, mes)}</section>
-      <section><h2>Métricas por rede</h2>${db.config.redes.map((r) => `<h3>${esc(r)}</h3><table class="tabela"><thead><tr><th>Métrica</th><th class="n">${esc(U.nomeMes(ant))}</th><th class="n">${esc(U.nomeMes(mes))}</th><th class="n">Variação</th></tr></thead><tbody>
-        ${camposMet(r).map(([k, l]) => `<tr><td>${esc(l)}${explica(r, k) ? `<br><small class="mudo explica">${esc(explica(r, k))}</small>` : ''}</td><td class="n">${U.num(reg(r, ant)[k])}</td><td class="n"><b>${U.num(reg(r, mes)[k])}</b></td>${linhaVar(reg(r, mes)[k], reg(r, ant)[k])}</tr>`).join('')}</tbody></table>`).join('')}</section>
-      <section class="quebra"><h2>Evolução de seguidores (6 meses)</h2><div class="graficos">${db.config.redes.map((r) => UI.barras(ultimos.map((m) => ({ rotulo: U.MESES[+m.slice(5) - 1].slice(0, 3), dica: U.nomeMes(m), valor: reg(r, m).seguidores })), { titulo: r, altura: 140 })).join('')}</div></section>
+      ${meta.length ? `<section><h2>Instagram e Facebook</h2>${meta.map(tabelaRede).join('')}</section>` : ''}
       <section><h2>Posts com melhor desempenho</h2>${tabelaPosts(posts, 5)}</section>
       ${resumoPorChave(posts) ? `<section><h2>O que funcionou melhor</h2>${resumoPorChave(posts)}</section>` : ''}
-      <section><h2>Análise</h2>
+      ${outras.length ? `<section><h2>${outras.map(esc).join(' e ')}</h2>${outras.map(tabelaRede).join('')}</section>` : ''}
+      ${semDados.length ? `<p class="mudo nota">Sem números registrados neste mês: ${semDados.map(esc).join(', ')}.</p>` : ''}
+      ${evolucao}
+      <section class="${n.funcionou || n.naoFuncionou || n.proximos ? '' : 'nao-imprime'}"><h2>Análise</h2>
         <h3>O que deu certo</h3><p class="pre">${esc(n.funcionou || '—')}</p>
         <h3>O que não funcionou</h3><p class="pre">${esc(n.naoFuncionou || '—')}</p>
         <h3>Próximos passos</h3><p class="pre">${esc(n.proximos || '—')}</p></section>`;
