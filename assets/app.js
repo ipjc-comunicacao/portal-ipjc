@@ -9,7 +9,7 @@
   const STATUS_POST = ['Ideia', 'Em produção', 'Pronto', 'Agendado', 'Publicado', 'Cancelado'];
   const STATUS_DEM = ['Nova', 'Aguardando informações', 'Em produção', 'Concluída', 'Cancelada'];
   const ABERTAS = ['Nova', 'Aguardando informações', 'Em produção'];
-  const VERSAO = '22/12/2026 · observação por rede';
+  const VERSAO = '22/12/2026 · evolução em cartões';
 
   const TIPOS = {
     evento: { nome: 'Divulgação de programação', prod: ['Arte de divulgação (feed)', 'Versão para stories', 'Lembrete na véspera ou no dia', 'Combinar cobertura do evento'] },
@@ -1565,10 +1565,10 @@
     const mesesSeg = ultimos.filter((m) => db.config.redes.some((r) => temNum(reg(r, m).seguidores)));
     const redesSeg = db.config.redes.filter((r) => mesesSeg.some((m) => temNum(reg(r, m).seguidores)));
     const evolucao = !mesesSeg.length ? '' : `<section class="${mesesSeg.length < 2 ? 'nao-imprime' : ''}"><h2>Evolução de seguidores</h2>
-      <table class="tabela compacta"><thead><tr><th>Rede</th>${mesesSeg.map((m) => `<th class="n">${esc(U.MESES[+m.slice(5) - 1].slice(0, 3))}/${m.slice(2, 4)}</th>`).join('')}${mesesSeg.length > 1 ? '<th class="n">Crescimento</th>' : ''}</tr></thead><tbody>
-      ${redesSeg.map((r) => { const vs = mesesSeg.map((m) => reg(r, m).seguidores); const ok = vs.filter(temNum); const d = ok.length > 1 ? ok[ok.length - 1] - ok[0] : null;
-        return `<tr><td>${esc(r)}</td>${vs.map((v) => `<td class="n">${U.num(v)}</td>`).join('')}${mesesSeg.length > 1 ? `<td class="n">${d == null ? '—' : `${d >= 0 ? '+' : ''}${U.num(d)}`}</td>` : ''}</tr>`; }).join('')}</tbody></table>
-      ${mesesSeg.length < 2 ? '<p class="mudo nota">O gráfico de evolução aparece a partir do segundo mês registrado.</p>'
+      <div class="mets">${redesSeg.map((r) => { const vs = mesesSeg.map((m) => [m, reg(r, m).seguidores]).filter(([, v]) => temNum(v)); const [m0, v0] = vs[0], [m1, v1] = vs[vs.length - 1]; const d = vs.length > 1 ? v1 - v0 : null;
+        const rot = (m) => `${U.MESES[+m.slice(5) - 1].slice(0, 3).toLowerCase()}/${m.slice(2, 4)}`;
+        return cartaoMet(U.num(v1), `${r === 'YouTube' ? 'Inscritos' : 'Seguidores'} no ${r}`, d == null ? `Registrado em ${rot(m1)}.` : `${d >= 0 ? '+' : ''}${U.num(d)} desde ${rot(m0)}.`, vs.length > 1 ? vs.map(([m, v]) => `${rot(m)} ${U.num(v)}`).join(' · ') : ''); }).join('')}</div>
+      ${mesesSeg.length < 2 ? '<p class="mudo nota">A comparação e o gráfico de evolução aparecem a partir do segundo mês registrado.</p>'
         : `<div class="graficos">${redesSeg.filter((r) => mesesSeg.filter((m) => temNum(reg(r, m).seguidores)).length > 1).map((r) => UI.barras(mesesSeg.map((m) => ({ rotulo: U.MESES[+m.slice(5) - 1].slice(0, 3), dica: U.nomeMes(m), valor: reg(r, m).seguidores })), { titulo: r, altura: 140 })).join('')}</div>`}</section>`;
     return `${cabRel('Relatório de redes sociais', U.nomeMesCap(mes))}
       <section><h2>Resumo</h2><div class="kpis rel">
