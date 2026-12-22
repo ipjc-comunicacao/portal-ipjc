@@ -9,7 +9,7 @@
   const STATUS_POST = ['Ideia', 'Em produção', 'Pronto', 'Agendado', 'Publicado', 'Cancelado'];
   const STATUS_DEM = ['Nova', 'Aguardando informações', 'Em produção', 'Concluída', 'Cancelada'];
   const ABERTAS = ['Nova', 'Aguardando informações', 'Em produção'];
-  const VERSAO = '22/12/2026 · novos nomes dos tipos';
+  const VERSAO = '22/12/2026 · confirmação do pedido';
 
   const TIPOS = {
     evento: { nome: 'Divulgação de programação', prod: ['Arte de divulgação (feed)', 'Versão para stories', 'Lembrete na véspera ou no dia', 'Combinar cobertura do evento'] },
@@ -306,12 +306,12 @@
   }
 
   function render() {
-    const [rota, arg] = (location.hash.slice(1) || 'painel').split('/');
+    const [rota, arg, arg2] = (location.hash.slice(1) || 'painel').split('/');
     const rotaOk = ROTAS[rota] && podeVer(rota) ? rota : 'painel', r = ROTAS[rotaOk];
     $$('.lateral nav a, .abas a').forEach((a) => a.classList.toggle('ativo', a.dataset.rota === rotaOk));
     $('#titulo').textContent = r.nome;
     document.body.classList.remove('menu-aberto');
-    $('#conteudo').innerHTML = r.f(arg);
+    $('#conteudo').innerHTML = r.f(arg, arg2);
     $('#conteudo').scrollTop = 0;
   }
 
@@ -532,8 +532,9 @@
   }
 
   // ================== DEMANDAS ==================
-  function vDemandas(id) {
+  function vDemandas(id, sub) {
     if (id === 'nova' && !leitor) return formDemanda(null);
+    if (id && sub === 'confirmacao' && !leitor) { const d = db.demandas.find((x) => x.id === id); if (d) return confirmacaoDemanda(d); }
     if (id) { const d = db.demandas.find((x) => x.id === id); return d ? (leitor ? detalheLeitor(d) : detalheDemanda(d)) : '<p>Demanda não encontrada ou já concluída.</p>'; }
     const f = estado.filtros.dem || (estado.filtros.dem = { status: 'abertas', min: '', busca: '' });
     const hoje = U.hoje();
@@ -701,6 +702,45 @@
         ${d.status === 'Concluída' ? '' : `<div class="campo entrega-link"><label>Link do que foi entregue <small class="mudo">(opcional)</small></label>${(d.links || []).length ? `<small>Já ${d.links.length > 1 ? `há ${d.links.length} links` : 'há 1 link'} nesta demanda: ${d.links.map((l) => esc(l.rotulo)).join(', ')}.</small>` : ''}${formLinkHTML(d, 'link-entrega')}<small>Ex.: o link do formulário, a pasta no Drive com a arte, os PDFs dos certificados. Dá para adicionar mais links depois, na página da demanda.</small></div>`}`,
       rodape: `<span class="espaco"></span><button class="btn prim" data-acao="confirmar-entrega" data-id="${d.id}">Confirmar</button>` });
   }
+  // ================== CONFIRMAÇÃO DO PEDIDO (para mandar a quem pediu) ==================
+  const FORA_CONFIRMACAO = ['titulo', 'solicitante', 'contato', 'solicitadoEm', 'ministerio', 'ministerioOutro', 'objetivo', 'prazoPublicacao', 'devocional', 'prazoAvisos', 'ministeriosAvisos'];
+  function dadosConfirmacao(d) {
+    const entregue = d.status === 'Concluída';
+    const cab = [['Demanda', d.titulo], ['Tipo', nomeTipoCurto(d.tipo)], ['Ministério / sociedade', nomeMin(d)], ['Quem pediu', d.solicitante], ['Contato', d.contato],
+      ['Pedido em', d.avulsa ? '' : U.fmt(pedidoEm(d), { ano: true })], [rotuloPrazo(d), d.prazoPublicacao ? U.fmt(d.prazoPublicacao, { ano: true }) : ''],
+      ['Situação', entregue ? `Entregue em ${U.fmt(d.concluidaEm, { ano: true })}` : d.status === 'Nova' ? 'Recebida' : d.status]].filter(([, v]) => v);
+    const det = camposDoTipo(d.tipo, d).filter((f) => !FORA_CONFIRMACAO.includes(f.k)).map((f) => [f.l, d[f.k] == null ? '' : valorCampo(f, d[f.k], d)]).filter(([, v]) => v !== '' && v != null && String(v).trim());
+    return { entregue, cab, det, links: (d.links || []).filter((l) => l && l.url) };
+  }
+  function confirmacaoDemanda(d) {
+    const { entregue, cab, det, links } = dadosConfirmacao(d);
+    const linhas = (l) => `<table class="tabela compacta conf-tab"><tbody>${l.map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(v).replace(/\n/g, '<br>')}</td></tr>`).join('')}</tbody></table>`;
+    return `
+      <div class="barra nao-imprime"><a class="btn" href="#demandas/${d.id}">‹ Voltar à demanda</a><span class="espaco"></span>
+        <button class="btn" data-acao="copiar-confirmacao" data-id="${d.id}">Copiar para WhatsApp</button><button class="btn prim" data-acao="imprimir">Imprimir / salvar PDF</button></div>
+      <p class="mudo nao-imprime nota">Resumo do que foi pedido, para mandar a quem pediu como confirmação. O checklist de produção não entra, e o contato não vai no texto do WhatsApp.</p>
+      <div class="folha" id="relatorio">
+        ${cabRel(entregue ? 'Pedido entregue' : 'Confirmação de pedido', `Comunicação IPJC · ${U.fmt(U.hoje(), { ano: true })}`)}
+        <section><h2>Pedido</h2>${linhas(cab)}</section>
+        ${d.objetivo ? `<section><h2>Descrição</h2><p class="pre">${esc(d.objetivo)}</p></section>` : ''}
+        ${det.length ? `<section><h2>Detalhes informados</h2>${linhas(det)}</section>` : ''}
+        ${entregue || links.length ? `<section><h2>${entregue ? 'Entrega' : 'Links'}</h2>${entregue ? `<p>Entregue em <b>${U.fmt(d.concluidaEm, { ano: true })}</b>.</p>` : ''}${links.length ? `<ul>${links.map((l) => `<li><a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.rotulo || 'Link')}</a> <small class="mudo conf-url">${esc(l.url)}</small></li>`).join('')}</ul>` : ''}</section>` : ''}
+        <p class="mudo nota">Se alguma informação estiver diferente do combinado, avise a Comunicação. Pedidos novos devem chegar com pelo menos ${db.config.prazoMinimoDias} dias de antecedência.</p>
+      </div>`;
+  }
+  function textoConfirmacao(d) {
+    const { entregue, cab, det, links } = dadosConfirmacao(d);
+    const pal = (d.solicitante || '').trim().split(/\s+/).filter(Boolean);
+    const nome = /^(pr|pra|rev|revda?|presb|di[aá]c|irm[aã]o?|dr|dra|sr|sra|miss)\.?$/i.test(pal[0] || '') ? pal.slice(0, 2).join(' ') : pal[0] || '';
+    const L = [`*${entregue ? 'Pedido entregue' : 'Confirmação de pedido'} · Comunicação IPJC*`, '',
+      entregue ? `Olá${nome ? ', ' + nome : ''}! Seu pedido foi entregue. Segue o resumo:` : `Olá${nome ? ', ' + nome : ''}! Recebemos seu pedido. Confira se está tudo certo:`, ''];
+    cab.filter(([k]) => k !== 'Contato').forEach(([k, v]) => L.push(`*${k}:* ${v}`));
+    if (d.objetivo) L.push('', '*Descrição:*', d.objetivo.trim());
+    if (det.length) { L.push('', '*Detalhes:*'); det.forEach(([k, v]) => L.push(String(v).includes('\n') ? `• ${k}:\n${v}` : `• ${k}: ${v}`)); }
+    if (links.length) { L.push('', entregue ? '*Links da entrega:*' : '*Links:*'); links.forEach((l) => L.push(`• ${l.rotulo || 'Link'}: ${l.url}`)); }
+    L.push('', entregue ? 'Qualquer ajuste, é só me avisar.' : 'Se algo estiver diferente do combinado, é só me avisar.');
+    return L.join('\n');
+  }
   function detalheDemanda(d) {
     const t = TIPOS[d.tipo] || TIPOS.arte, falta = pendenciasInfo(d);
     const campos = camposDoTipo(d.tipo, d).filter((f) => !['titulo', 'ministerioOutro', 'ministeriosAvisos'].includes(f.k));
@@ -710,6 +750,7 @@
     const ev = d.eventoId && db.eventos.find((e) => e.id === d.eventoId);
     return `
       <div class="barra"><a class="btn" href="#demandas">‹ Demandas</a><span class="espaco"></span>
+        <a class="btn" href="#demandas/${d.id}/confirmacao">Confirmação do pedido</a>
         <button class="btn" data-acao="cobrar-info" data-id="${d.id}">${falta.length ? 'Pedir o que falta (WhatsApp)' : 'Copiar resumo'}</button>
         <button class="btn perigo" data-acao="excluir-demanda" data-id="${d.id}">Excluir</button><button class="btn" data-acao="editar-demanda" data-id="${d.id}">Editar</button>
         ${fisico || vaiRedes(d) === 'Não' ? `<button class="btn" data-acao="post-de-demanda" data-id="${d.id}">+ Post de divulgação</button>` : `<button class="btn${ABERTAS.includes(d.status) ? '' : ' prim'}" data-acao="post-de-demanda" data-id="${d.id}">+ Post para esta demanda</button>`}
@@ -1861,6 +1902,7 @@
       salvar(`Exclui demanda: ${d.titulo}`); UI.toast('Demanda excluída.'); location.hash = '#demandas';
     },
     'reabrir-demanda': (el) => { const d = db.demandas.find((x) => x.id === el.dataset.id); d.status = 'Em produção'; delete d.concluidaEm; salvar(`Demanda reaberta: ${d.titulo}`); UI.toast('Demanda reaberta.'); render(); },
+    'copiar-confirmacao': (el) => U.copiar(textoConfirmacao(db.demandas.find((x) => x.id === el.dataset.id))),
     'cobrar-info':(el) => U.copiar(textoWhats(db.demandas.find((x) => x.id === el.dataset.id).tipo, db.demandas.find((x) => x.id === el.dataset.id))),
     'ano-datas': (el) => { estado.filtros.datas.ano = +el.dataset.ano; render(); },
     'cat-datas': (el) => { estado.filtros.datas.cat = el.dataset.cat; render(); },

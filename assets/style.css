@@ -527,3 +527,7 @@ button.rot-d:hover { border-color: var(--azul-claro); }
 .lu-link small { color: var(--profundo); font-size: .78rem; }
 .lu-acoes { display: flex; gap: .3rem; align-items: center; grid-row: 1; grid-column: 2; }
 .lu-nota { grid-column: 1 / -1; margin: 0; font-size: .85rem; }
+
+/* Confirmação do pedido */
+.conf-tab th { text-align: left; width: 34%; font-weight: 600; color: var(--profundo); vertical-align: top; }
+.conf-url { display: block; overflow-wrap: anywhere; }
