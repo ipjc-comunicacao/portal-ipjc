@@ -9,7 +9,7 @@
   const STATUS_POST = ['Ideia', 'Em produção', 'Pronto', 'Agendado', 'Publicado', 'Cancelado'];
   const STATUS_DEM = ['Nova', 'Aguardando informações', 'Em produção', 'Concluída', 'Cancelada'];
   const ABERTAS = ['Nova', 'Aguardando informações', 'Em produção'];
-  const VERSAO = '23/12/2026 · sem relatórios na visualização';
+  const VERSAO = '28/12/2026 · Google Meu Negócio';
 
   const TIPOS = {
     evento: { nome: 'Divulgação de programação', prod: ['Arte de divulgação (feed)', 'Versão para stories', 'Lembrete na véspera ou no dia', 'Combinar cobertura do evento'] },
@@ -151,6 +151,7 @@
     Instagram: [['seguidores', 'Seguidores (fim do mês)'], ['novosSeguidores', 'Novos seguidores'], ['deixaramDeSeguir', 'Deixaram de seguir'], ['stories', 'Stories publicados'], ['alcance', 'Contas alcançadas'], ['visualizacoes', 'Visualizações'], ['interacoes', 'Interações'], ['visitasPerfil', 'Visitas ao perfil'], ['cliquesLink', 'Cliques no link']],
     Facebook: [['seguidores', 'Seguidores (fim do mês)'], ['novosSeguidores', 'Novos seguidores'], ['deixaramDeSeguir', 'Deixaram de seguir'], ['stories', 'Stories publicados'], ['alcance', 'Alcance (espectadores)'], ['visualizacoes', 'Visualizações'], ['interacoes', 'Interações com o conteúdo'], ['visitasPerfil', 'Visitas à página'], ['cliquesLink', 'Cliques no link']],
     YouTube: [['seguidores', 'Inscritos (fim do mês)'], ['novosSeguidores', 'Novos inscritos'], ['visualizacoes', 'Visualizações'], ['horas', 'Horas assistidas'], ['aoVivo', 'Pico de pessoas ao vivo']],
+    Google: [['visualizacoes', 'Visualizações do perfil'], ['viewsPesquisa', 'Vistos na Pesquisa Google'], ['viewsMaps', 'Vistos no Google Maps'], ['pesquisas', 'Pesquisas que mostraram a igreja'], ['interacoes', 'Interações'], ['rotas', 'Pedidos de rota'], ['ligacoes', 'Ligações'], ['cliquesSite', 'Cliques no site'], ['avaliacoes', 'Novas avaliações'], ['nota', 'Nota média (estrelas)']],
     Spotify: [['seguidores', 'Seguidores (fim do mês)'], ['novosSeguidores', 'Novos seguidores'], ['reproducoes', 'Reproduções'], ['ouvintes', 'Ouvintes']],
   };
   // O que cada número quer dizer, em linguagem simples (aparece junto da métrica nos relatórios)
@@ -176,6 +177,22 @@
     ouvintes: 'Pessoas diferentes que ouviram algum episódio.',
     'Spotify:ouvintes': 'Pessoas diferentes que ouviram algum episódio (o Spotify chama de "público").',
   };
+  Object.assign(EXPLICA, {
+    'Google:visualizacoes': 'Quantas vezes o perfil da igreja apareceu para alguém na Pesquisa Google ou no Google Maps.',
+    'Google:viewsPesquisa': 'Visualizações que vieram de quem pesquisou no Google (celular e computador).',
+    'Google:viewsMaps': 'Visualizações que vieram do Google Maps: geralmente quem procura uma igreja por perto.',
+    'Google:pesquisas': 'Quantas pesquisas no Google mostraram a igreja nos resultados.',
+    'Google:interacoes': 'Soma de ligações, pedidos de rota, cliques no site e mensagens a partir do perfil.',
+    'Google:rotas': 'Pessoas que pediram o caminho até a igreja: é o sinal mais forte de visita.',
+    'Google:ligacoes': 'Ligações feitas a partir do perfil no Google.',
+    'Google:cliquesSite': 'Cliques no botão do site da igreja.',
+    'Google:avaliacoes': 'Avaliações novas recebidas no período.',
+    'Google:nota': 'Nota média das avaliações, de 1 a 5 estrelas.',
+  });
+  // Redes com métricas: as de conteúdo + o Google Meu Negócio (que não entra em posts e demandas)
+  const REDES_MET = () => [...db.config.redes, ...(db.config.redes.includes('Google') ? [] : ['Google'])];
+  const nomeRede = (r) => (r === 'Google' ? 'Google Meu Negócio' : r);
+  const NAO_SOMA = ['nota'];
   const explica = (rede, c) => EXPLICA[rede + ':' + c] || EXPLICA[c] || '';
   const camposMet = (rede) => MET_REDES[rede] || [['seguidores', 'Seguidores (fim do mês)'], ['alcance', 'Alcance'], ['visualizacoes', 'Visualizações'], ['interacoes', 'Interações']];
 
@@ -1019,10 +1036,10 @@
         <span class="espaco"></span><button class="btn" data-acao="importar-csv">Importar dados das redes</button><a class="btn prim" href="#relatorios">Gerar relatório</a></div>
       ${(() => { const ult = db.config.redes.map((r) => (db.importacoes || []).filter((x) => x.rede === r).pop()).filter(Boolean); return ult.length ? `<p class="mudo nota imp-ultimas">Última importação: ${ult.map((x) => `<b>${esc(x.rede)}</b> ${U.fmt(x.de)} a ${U.fmt(x.ate)} <small>(em ${U.fmt(x.em)})</small>`).join(' · ')}</p>` : ''; })()}
       <form id="form-met" data-mes="${mes}">
-        <div class="grade-redes">${db.config.redes.map((rede) => { const r = reg(rede, mes), ant = reg(rede, U.mesAnterior(mes)); return `
-          <section class="cartao"><h3>${esc(rede)}</h3><div class="form-grade">
+        <div class="grade-redes">${REDES_MET().map((rede) => { const r = reg(rede, mes), ant = reg(rede, U.mesAnterior(mes)); return `
+          <section class="cartao"><h3>${esc(nomeRede(rede))}</h3><div class="form-grade">
           ${camposMet(rede).map(([k, l]) => { const v = U.pct(r[k], ant[k]); return `<div class="campo"><label>${esc(l)}</label><input type="number" inputmode="decimal" step="any" name="${esc(rede)}::${k}" value="${esc(r[k] ?? '')}">${v != null ? `<small class="${v >= 0 ? 'sobe' : 'desce'}">${v >= 0 ? '▲' : '▼'} ${Math.abs(v).toFixed(1).replace('.', ',')}% vs. mês anterior</small>` : ''}</div>`; }).join('')}
-          </div><div class="campo"><label>Observação sobre o ${esc(rede)} <small class="mudo">(aparece no relatório)</small></label><textarea name="${esc(rede)}::obs" rows="2" placeholder="Ex.: nenhum episódio novo publicado no mês.">${esc(r.obs || '')}</textarea></div></section>`; }).join('')}</div>
+          </div><div class="campo">${rede === 'Google' ? `<label>Principais termos de pesquisa <small class="mudo">(aparece no relatório)</small></label><textarea name="Google::termos" rows="2" placeholder="Ex.: igreja presbiteriana jardim camburi, igreja perto de mim">${esc(r.termos || '')}</textarea></div><div class="campo">` : ''}<label>Observação sobre o ${esc(nomeRede(rede))} <small class="mudo">(aparece no relatório)</small></label><textarea name="${esc(rede)}::obs" rows="2" placeholder="Ex.: nenhum episódio novo publicado no mês.">${esc(r.obs || '')}</textarea></div></section>`; }).join('')}</div>
         ${(() => { const a = analisarMes(mes); const bloco = (t, l, c) => l.length ? `<div class="sug ${c}"><h4>${t}</h4><ul>${l.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''; return `
         <section class="cartao"><h3>Sugestões do portal</h3>
           <p class="mudo nota" style="margin:0 0 .6rem">Leitura automática dos números do mês. Revise antes de usar: o portal não sabe o contexto, como um culto especial ou um feriado.</p>
@@ -1150,7 +1167,7 @@
     L.push(`Análise das redes sociais da IPJC (Igreja Presbiteriana em Jardim Camburi): ${U.nomeMes(mes)}.`);
     L.push('Tom de voz da igreja: acolhedor, reverente, claro e bíblico; sem emojis e sem gírias.', '');
     L.push('## Métricas por rede (mês anterior → este mês)');
-    for (const r of db.config.redes) L.push(`- ${r}: ` + camposMet(r).map(([k, l]) => `${l.replace(' (fim do mês)', '')}: ${U.num(reg(r, U.mesAnterior(mes))[k])} → ${U.num(reg(r, mes)[k])}`).join('; '));
+    for (const r of REDES_MET()) L.push(`- ${nomeRede(r)}: ` + camposMet(r).map(([k, l]) => `${l.replace(' (fim do mês)', '')}: ${U.num(reg(r, U.mesAnterior(mes))[k])} → ${U.num(reg(r, mes)[k])}`).join('; '));
     L.push('', `## Posts publicados (${a.pub.length})`);
     for (const p of [...a.pub].sort((x, y) => x.data.localeCompare(y.data))) {
       const m = p.metricas || {};
@@ -1173,14 +1190,15 @@
 
   function salvarMetricas() {
     const f = $('#form-met'), mes = f.dataset.mes, fd = new FormData(f);
-    for (const rede of db.config.redes) {
+    for (const rede of REDES_MET()) {
       let r = db.metricas.find((x) => x.mes === mes && x.rede === rede);
       const vals = {}; let algum = false;
       for (const [k] of camposMet(rede)) { const v = fd.get(`${rede}::${k}`); vals[k] = v === '' || v == null ? '' : Number(String(v).replace(',', '.')); if (vals[k] !== '') algum = true; }
-      const obs = String(fd.get(`${rede}::obs`) || '').trim(); if (obs) algum = true;
+      const obs = String(fd.get(`${rede}::obs`) || '').trim(); if (obs || fd.get(`${rede}::termos`)) algum = true;
       if (!algum && !r) continue;
       if (!r) { r = { mes, rede }; db.metricas.push(r); }
       Object.assign(r, vals); if (obs) r.obs = obs; else delete r.obs;
+      const termos = String(fd.get(`${rede}::termos`) || '').trim(); if (termos) r.termos = termos; else delete r.termos;
     }
     db.meses[mes] = { funcionou: fd.get('funcionou') || '', naoFuncionou: fd.get('naoFuncionou') || '', proximos: fd.get('proximos') || '' };
     salvar(`Métricas de ${mes}`); UI.toast('Métricas salvas.'); render();
@@ -1556,10 +1574,12 @@
     const temNum = (v) => v !== '' && v != null && !isNaN(v);
     // Só entram as redes com algum número neste mês ou no anterior
     const comDados = (r) => !!reg(r, mes).obs || [mes, ant].some((m) => Object.entries(reg(r, m)).some(([k, v]) => !['mes', 'rede', 'obs'].includes(k) && temNum(v)));
-    const redesOk = db.config.redes.filter(comDados), semDados = db.config.redes.filter((r) => !comDados(r));
-    const meta = redesOk.filter((r) => ['Instagram', 'Facebook'].includes(r)), outras = redesOk.filter((r) => !meta.includes(r));
-    const tabelaRede = (r) => `<h3>${esc(r)}</h3><table class="tabela"><thead><tr><th>Métrica</th><th class="n">${esc(U.nomeMes(ant))}</th><th class="n">${esc(U.nomeMes(mes))}</th><th class="n">Variação</th></tr></thead><tbody>
-        ${camposMet(r).filter(([k]) => temNum(reg(r, mes)[k]) || temNum(reg(r, ant)[k])).map(([k, l]) => `<tr><td>${esc(l)}${explica(r, k) ? `<br><small class="mudo explica">${esc(explica(r, k))}</small>` : ''}</td><td class="n">${U.num(reg(r, ant)[k])}</td><td class="n"><b>${U.num(reg(r, mes)[k])}</b></td>${linhaVar(reg(r, mes)[k], reg(r, ant)[k])}</tr>`).join('')}</tbody></table>${reg(r, mes).obs ? `<p class="obs-rede"><b>Observação:</b> ${esc(reg(r, mes).obs)}</p>` : ''}`;
+    const redesOk = REDES_MET().filter(comDados), semDados = REDES_MET().filter((r) => !comDados(r));
+    const meta = redesOk.filter((r) => ['Instagram', 'Facebook'].includes(r)), outras = redesOk.filter((r) => !meta.includes(r) && r !== 'Google'), google = redesOk.includes('Google');
+    const listaNomes = (l) => l.map(nomeRede).join(', ').replace(/, ([^,]*)$/, ' e $1');
+    const termosHTML = (t) => (t ? `<p class="obs-rede termos"><b>Como procuraram a igreja no Google:</b> ${esc(t)}</p>` : '');
+    const tabelaRede = (r) => `<h3>${esc(nomeRede(r))}</h3><table class="tabela"><thead><tr><th>Métrica</th><th class="n">${esc(U.nomeMes(ant))}</th><th class="n">${esc(U.nomeMes(mes))}</th><th class="n">Variação</th></tr></thead><tbody>
+        ${camposMet(r).filter(([k]) => temNum(reg(r, mes)[k]) || temNum(reg(r, ant)[k])).map(([k, l]) => `<tr><td>${esc(l)}${explica(r, k) ? `<br><small class="mudo explica">${esc(explica(r, k))}</small>` : ''}</td><td class="n">${U.num(reg(r, ant)[k])}</td><td class="n"><b>${U.num(reg(r, mes)[k])}</b></td>${linhaVar(reg(r, mes)[k], reg(r, ant)[k])}</tr>`).join('')}</tbody></table>${reg(r, mes).obs ? `<p class="obs-rede"><b>Observação:</b> ${esc(reg(r, mes).obs)}</p>` : ''}${termosHTML(reg(r, mes).termos)}`;
     // Evolução de seguidores: tabela com os meses que têm registro; gráfico só para redes com 2 ou mais meses
     const mesesSeg = ultimos.filter((m) => db.config.redes.some((r) => temNum(reg(r, m).seguidores)));
     const redesSeg = db.config.redes.filter((r) => mesesSeg.some((m) => temNum(reg(r, m).seguidores)));
@@ -1577,8 +1597,9 @@
       ${meta.length ? `<section><h2>Instagram e Facebook</h2>${meta.map(tabelaRede).join('')}</section>` : ''}
       <section><h2>Posts com melhor desempenho</h2>${tabelaPosts(posts, 5)}</section>
       ${resumoPorChave(posts) ? `<section><h2>O que funcionou melhor</h2>${resumoPorChave(posts)}</section>` : ''}
-      ${outras.length ? `<section><h2>${outras.map(esc).join(' e ')}</h2>${outras.map(tabelaRede).join('')}</section>` : ''}
-      ${semDados.length ? `<p class="mudo nota">Sem números registrados neste mês: ${semDados.map(esc).join(', ')}.</p>` : ''}
+      ${outras.length ? `<section><h2>${esc(listaNomes(outras))}</h2>${outras.map(tabelaRede).join('')}</section>` : ''}
+      ${google ? `<section><h2>Google Meu Negócio</h2><p class="mudo nota">Como as pessoas encontram a igreja quando procuram no Google e no Google Maps.</p>${tabelaRede('Google').replace(/^<h3>[^<]*<\/h3>/, '')}</section>` : ''}
+      ${semDados.length ? `<p class="mudo nota">Sem números registrados neste mês: ${semDados.map((r) => esc(nomeRede(r))).join(', ')}.</p>` : ''}
       ${evolucao}
       ${publicoHTML() ? `<section><h2>Quem nos acompanha</h2>${publicoHTML()}</section>` : ''}
       <section class="${n.funcionou || n.naoFuncionou || n.proximos ? '' : 'nao-imprime'}"><h2>Análise</h2>
@@ -1660,11 +1681,12 @@
     // Números das redes no período (soma dos meses; seguidores = último registrado)
     const numerosRede = (r) => {
       const campos = camposMet(r).filter(([c]) => !['seguidores', 'stories'].includes(c) && meses.some((m) => temNum(reg(r, m)[c])));
-      const obs = meses.map((m) => reg(r, m).obs).filter(Boolean); const obsHTML = obs.length ? `<p class="obs-rede"><b>Observação:</b> ${obs.map(esc).join(' ')}</p>` : '';
-      if (!campos.length) return obs.length ? `<h3>${esc(r)}</h3>${obsHTML}` : '';
+      const obs = meses.map((m) => reg(r, m).obs).filter(Boolean), termos = meses.map((m) => reg(r, m).termos).filter(Boolean);
+      const obsHTML = (obs.length ? `<p class="obs-rede"><b>Observação:</b> ${obs.map(esc).join(' ')}</p>` : '') + (termos.length ? `<p class="obs-rede termos"><b>Como procuraram a igreja no Google:</b> ${termos.map(esc).join('; ')}</p>` : '');
+      if (!campos.length) return obsHTML ? `<h3>${esc(nomeRede(r))}</h3>${obsHTML}` : '';
       const porMes = meses.length > 1 && meses.length <= 6;
       const cab = ['Métrica', ...(porMes ? meses.map((m) => 'n:' + U.MESES[+m.slice(5) - 1].slice(0, 3)) : []), 'n:' + (meses.length > 1 ? 'Total' : U.nomeMes(mesIni))];
-      return `<h3>${esc(r)}</h3><div class="mets">${campos.map(([c, l]) => { const vs = meses.map((m) => reg(r, m)[c]); const tot = vs.filter(temNum).reduce((a, b) => a + Number(b), 0);
+      return `<h3>${esc(nomeRede(r))}</h3><div class="mets">${campos.map(([c, l]) => { const vs = meses.map((m) => reg(r, m)[c]); const ok = vs.filter(temNum); const tot = NAO_SOMA.includes(c) ? Number(ok[ok.length - 1]) : ok.reduce((a, b) => a + Number(b), 0);
         return cartaoMet(U.num(Math.round(tot * 10) / 10), l, explica(r, c), porMes ? meses.map((m, i) => `${U.MESES[+m.slice(5) - 1].slice(0, 3)} ${U.num(vs[i])}`).join(' · ') : ''); }).join('')}</div>${obsHTML}`;
     };
     // Assuntos tratados
@@ -1691,7 +1713,7 @@
         <h3>Seguidores e publicações</h3>
         ${tab(['Rede', 'n:Início', 'n:Fim', 'n:Crescimento', 'n:Publicações', 'n:Stories'], db.config.redes.map((r) => { const antes = db.metricas.some((x) => x.rede === r && x.mes < mesIni && temNum(x.seguidores)), b = segFim(r), a0 = segIni(r), um = !antes && db.metricas.filter((x) => x.rede === r && x.mes >= mesIni && x.mes <= mesFim && temNum(x.seguidores)).length < 2, a = um ? null : a0, d = temNum(a) && temNum(b) ? b - a : null; return [esc(r), U.num(a), U.num(b), d == null ? '—' : (d >= 0 ? '+' : '') + U.num(d), String(posts.filter((p) => (p.redes || []).includes(r)).length), storiesRede(r)]; }), '')}
         ${notaSeguidores(mesIni, mesFim)}
-        ${db.config.redes.map(numerosRede).join('') ? `<h3 class="sub">Números do período</h3>${db.config.redes.map(numerosRede).join('')}` : ''}
+        ${REDES_MET().map(numerosRede).join('') ? `<h3 class="sub">Números do período</h3>${REDES_MET().map(numerosRede).join('')}` : ''}
         <h3>Formatos publicados</h3>
         ${pubs.length || totalStories ? tab(['Formato', 'n:Quantidade'], [...conta(posts, (p) => p.formato || 'Outro'), ].map(([f, n]) => [esc(f), String(n)]).concat(totalStories ? [[imps.length ? 'Stories' : `Stories <small class="mudo">(${diasStories} ${diasStories === 1 ? 'dia' : 'dias'})</small>`, qtdStories ? kpiStories.n : '—']] : [])) : '<p class="mudo">Nenhuma publicação registrada.</p>'}
         ${!imps.length && faltaQtd ? `<p class="mudo nota nao-imprime">${faltaQtd === 1 ? '1 registro de stories está' : `${faltaQtd} registros de stories estão`} sem a quantidade. Abra o post de stories no calendário e preencha "Quantos stories?" (ou importe os números do Meta em Métricas) para o relatório mostrar o total.</p>` : ''}
