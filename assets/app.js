@@ -9,7 +9,7 @@
   const STATUS_POST = ['Ideia', 'Em produção', 'Pronto', 'Agendado', 'Publicado', 'Cancelado'];
   const STATUS_DEM = ['Nova', 'Aguardando informações', 'Em produção', 'Concluída', 'Cancelada'];
   const ABERTAS = ['Nova', 'Aguardando informações', 'Em produção'];
-  const VERSAO = '31/12/2026 · Rotinas escolhidas no relatório';
+  const VERSAO = '31/12/2026 · Salvar junta alterações de outro aparelho';
 
   const TIPOS = {
     evento: { nome: 'Divulgação de programação', prod: ['Arte de divulgação (feed)', 'Versão para stories', 'Lembrete na véspera ou no dia', 'Combinar cobertura do evento'] },
@@ -199,6 +199,7 @@
   // ================== HELPERS DE DADOS ==================
   const salvar = (() => {
     let t = null;
+    document.addEventListener('dados-mesclados', () => { if (!document.querySelector('.modal-fundo')) render(); });
     const fn = (msg) => { if (leitor) return; UI.status('Alterações pendentes…'); clearTimeout(t); t = setTimeout(async () => { t = null; if (await Store.salvar(msg)) publicarVisao(); }, 1200); };
     fn.pendente = () => !!t;
     return fn;

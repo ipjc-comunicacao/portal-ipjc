@@ -49,6 +49,31 @@
     if (h.endsWith('.github.io')) return { owner: h.split('.')[0], repo: p[0] || h };
     return { owner: '', repo: '' };
   }
+  // Junta duas versões dos dados (deste aparelho e do GitHub) a partir da versão em comum:
+  // o que só um lado mudou é mantido; listas com id são juntadas item a item; se os dois mudaram a mesma coisa, vale a deste aparelho.
+  const igual = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const comId = (x) => Array.isArray(x) && x.every((i) => i && typeof i === 'object' && 'id' in i);
+  const objeto = (x) => x && typeof x === 'object' && !Array.isArray(x);
+  function mesclar(base, loc, rem) {
+    if (igual(loc, base)) return rem;
+    if (igual(rem, base) || igual(loc, rem)) return loc;
+    if (comId(loc) && comId(rem) && (base == null || comId(base))) {
+      const B = new Map((base || []).map((i) => [i.id, i])), L = new Map(loc.map((i) => [i.id, i])), R = new Map(rem.map((i) => [i.id, i])), out = [];
+      for (const id of new Set([...rem.map((i) => i.id), ...loc.map((i) => i.id)])) {
+        const b = B.get(id), l = L.get(id), r = R.get(id);
+        if (l && r) out.push(mesclar(b, l, r));
+        else if (l) { if (!b || !igual(l, b)) out.push(l); } // apagado no GitHub: some, a não ser que tenha sido editado aqui
+        else if (r) { if (!b || !igual(r, b)) out.push(r); } // apagado aqui: some, a não ser que tenha sido editado no GitHub
+      }
+      return out;
+    }
+    if (objeto(loc) && objeto(rem) && (base == null || objeto(base))) {
+      const out = {};
+      for (const k of new Set([...Object.keys(rem), ...Object.keys(loc)])) { const v = mesclar(base?.[k], loc[k], rem[k]); if (v !== undefined) out[k] = v; }
+      return out;
+    }
+    return loc;
+  }
   const CAMINHO = 'data/db.enc.json';
   const CAMINHO_VISAO = 'data/visao.enc.json';
   async function gh(cfg, metodo, corpo, caminho = CAMINHO) {
@@ -153,6 +178,7 @@
       if (!this.db) throw new Error('Nenhum dado encontrado. Confira se o arquivo data/db.enc.json existe no repositório.');
       this.senha = senha;
       Migrar(this.db);
+      if (dbRemoto) { Migrar(dbRemoto); this.base = JSON.stringify(dbRemoto); } else this.base = null;
       return this.db;
     },
 
@@ -189,7 +215,7 @@
 
     async salvar(msg = 'Atualiza dados do portal') {
       this.db.updatedAt = new Date().toISOString();
-      const pacote = await cifrar(this.db, this.senha);
+      let mesclou = false, pacote = await cifrar(this.db, this.senha);
       localStorage.setItem(LS_COPIA, JSON.stringify({ pacote, pendente: true }));
       this.pendente = true;
       if (!this.cfg.token || !this.cfg.owner) { UI.status('Salvo neste aparelho. Configure o GitHub para sincronizar.', 'aviso'); return false; }
@@ -201,13 +227,23 @@
           // Se o arquivo do GitHub não abre com a senha deste aparelho, a senha foi trocada em outro lugar: nunca sobrescrever.
           let abre = true; try { await decifrar(JSON.parse(deB64(atual.content)), this.senha); } catch { abre = false; }
           if (!abre) { UI.status('A senha do portal foi trocada em outro aparelho. Bloqueie o portal e entre com a senha nova.', 'erro'); alert('A senha do portal foi trocada em outro aparelho.\n\nNada foi sobrescrito. Clique em "Bloquear portal" e entre com a senha nova.'); return false; }
-          if (!confirm('O arquivo no GitHub mudou desde que você abriu o portal (talvez por outro aparelho). Salvar mesmo assim e substituir?')) { UI.status('Não sincronizado: conflito.', 'erro'); return false; }
+          if (this.base) {
+            const dbR = await decifrar(JSON.parse(deB64(atual.content)), this.senha); Migrar(dbR);
+            const junto = mesclar(JSON.parse(this.base), JSON.parse(JSON.stringify(this.db)), dbR);
+            for (const k of Object.keys(this.db)) if (!(k in junto)) delete this.db[k];
+            Object.assign(this.db, junto);
+            this.db.updatedAt = new Date().toISOString();
+            pacote = await cifrar(this.db, this.senha);
+            localStorage.setItem(LS_COPIA, JSON.stringify({ pacote, pendente: true }));
+            mesclou = true;
+          } else if (!confirm('O arquivo no GitHub mudou desde que você abriu o portal (talvez por outro aparelho). Salvar mesmo assim e substituir?')) { UI.status('Não sincronizado: conflito.', 'erro'); return false; }
         }
         const r = await gh(this.cfg, 'PUT', { message: msg, content: paraB64(JSON.stringify(pacote)), branch: this.cfg.branch || 'main', ...(atual ? { sha: atual.sha } : {}) });
-        this.sha = r.content.sha;
+        this.sha = r.content.sha; this.base = JSON.stringify(this.db);
         localStorage.setItem(LS_COPIA, JSON.stringify({ pacote, pendente: false }));
         this.pendente = false; this.senhaDivergente = false;
-        UI.status('Salvo no GitHub ✓', 'ok');
+        UI.status(mesclou ? 'Salvo no GitHub ✓ (juntado com alterações feitas em outro lugar)' : 'Salvo no GitHub ✓', 'ok');
+        if (mesclou) document.dispatchEvent(new Event('dados-mesclados'));
         return true;
       } catch (e) {
         console.error(e);
