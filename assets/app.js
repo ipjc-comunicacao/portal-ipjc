@@ -9,7 +9,7 @@
   const STATUS_POST = ['Ideia', 'Em produção', 'Pronto', 'Agendado', 'Publicado', 'Cancelado'];
   const STATUS_DEM = ['Nova', 'Aguardando informações', 'Em produção', 'Concluída', 'Cancelada'];
   const ABERTAS = ['Nova', 'Aguardando informações', 'Em produção'];
-  const VERSAO = '31/12/2026 · Produções fixas no relatório';
+  const VERSAO = '31/12/2026 · Rotinas escolhidas no relatório';
 
   const TIPOS = {
     evento: { nome: 'Divulgação de programação', prod: ['Arte de divulgação (feed)', 'Versão para stories', 'Lembrete na véspera ou no dia', 'Combinar cobertura do evento'] },
@@ -938,6 +938,7 @@
       { k: 'diaMes', l: 'Dia do mês', t: 'number', classe: 'so-mes', ph: 'Ex.: 5' },
       { k: 'inicio', l: 'A partir de', t: 'date', obrig: true }, { k: 'fim', l: 'Até', t: 'date', ajuda: 'Deixe em branco se não tiver data para acabar.' },
       { k: 'obs', l: 'Observações', t: 'area', rows: 2, classe: 'larg' },
+      { k: 'noRelatorio', l: 'Mostrar no relatório de demandas (Produções fixas, para o Conselho)', t: 'bool', classe: 'larg' },
       { k: 'pausada', l: 'Pausar esta rotina (some do painel e do calendário)', t: 'bool', classe: 'larg' },
     ];
     UI.modal({ titulo: id ? 'Editar rotina' : 'Nova rotina',
@@ -1760,7 +1761,7 @@
       ` : `
       ${(() => {
         const ate = fim < U.hoje() ? fim : U.hoje();
-        const fixas = rotinas().map((r) => ({ r, oc: ocorrencias(r, ate).filter((d) => d >= ini) })).filter((x) => x.oc.length);
+        const fixas = rotinas().filter((r) => r.noRelatorio).map((r) => ({ r, oc: ocorrencias(r, ate).filter((d) => d >= ini) })).filter((x) => x.oc.length);
         if (!fixas.length) return '';
         return `<section class="junto"><h2>Produções fixas</h2><p class="mudo" data-texto="">Tarefas que se repetem toda semana ou todo mês. ✓ feito · ✗ não feito.</p>
           ${fixas.map(({ r, oc }) => { const f = oc.filter((d) => r.feitos?.[d]);
