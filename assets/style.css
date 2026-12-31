@@ -585,3 +585,10 @@ small.explica { font-size: .8em; line-height: 1.3; display: inline-block; max-wi
 .selo-melhor { display: inline-block; margin-left: .5rem; padding: .1rem .55rem; border-radius: 99px; background: var(--verde-escuro); color: #fff; font-size: .72em; font-weight: 600; letter-spacing: .02em; vertical-align: 1px; white-space: nowrap; }
 .obs-rede { margin: .3rem 0 1rem; padding: .55rem .8rem; border-left: 3px solid var(--mostarda); background: var(--creme); border-radius: 0 6px 6px 0; font-size: .92em; break-inside: avoid; }
 .obs-rede.termos { border-left-color: var(--petroleo); }
+/* Produções fixas (relatório de demandas) */
+.fixa { margin: .6rem 0 1rem; }
+.fixa h3 { margin-bottom: .2rem; }
+.fixa-datas { display: flex; flex-wrap: wrap; gap: .35rem; }
+.fixa-datas span { font-size: .82rem; padding: .15rem .5rem; border-radius: 999px; border: 1px solid; white-space: nowrap; }
+.fixa-datas .ok { border-color: #2f7d4f; color: #2f7d4f; background: #eaf5ee; }
+.fixa-datas .nao { border-color: #b3412e; color: #b3412e; background: #fbecea; }

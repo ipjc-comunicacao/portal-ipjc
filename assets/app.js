@@ -9,7 +9,7 @@
   const STATUS_POST = ['Ideia', 'Em produção', 'Pronto', 'Agendado', 'Publicado', 'Cancelado'];
   const STATUS_DEM = ['Nova', 'Aguardando informações', 'Em produção', 'Concluída', 'Cancelada'];
   const ABERTAS = ['Nova', 'Aguardando informações', 'Em produção'];
-  const VERSAO = '28/12/2026 · Google Meu Negócio';
+  const VERSAO = '31/12/2026 · Produções fixas no relatório';
 
   const TIPOS = {
     evento: { nome: 'Divulgação de programação', prod: ['Arte de divulgação (feed)', 'Versão para stories', 'Lembrete na véspera ou no dia', 'Combinar cobertura do evento'] },
@@ -877,14 +877,14 @@
     const proximas = agendaRotinas(U.addDias(hoje, 1), U.addDias(hoje, 14));
     const ativas = todas.filter((r) => !r.fim || r.fim >= hoje), encerradas = todas.filter((r) => r.fim && r.fim < hoje);
     const cartao = (r) => {
-      const oc = ocorrencias(r), feitas = oc.filter((d) => r.feitos?.[d]).length, atrasadas = oc.filter((d) => d < hoje && !r.feitos?.[d]).length;
+      const semFim = !r.fim, todas = ocorrencias(r, semFim ? U.addDias(hoje, 42) : undefined), oc = semFim ? todas.slice(-24) : todas, base = semFim ? todas.filter((d) => d <= hoje) : oc, feitas = base.filter((d) => r.feitos?.[d]).length, atrasadas = base.filter((d) => d < hoje && !r.feitos?.[d]).length;
       const prox = oc.find((d) => d >= hoje && !r.feitos?.[d]);
       return `<article class="cartao rot-cartao ${r.pausada ? 'pausada' : ''}">
         <header><div><h3>${esc(r.titulo)}</h3><p class="mudo">${esc(descRotina(r))}${r.pausada ? ' · pausada' : ''}</p></div>
           ${leitor ? '' : `<div class="rot-acoes"><button class="btn peq" data-acao="editar-rotina" data-id="${r.id}">Editar</button></div>`}</header>
         ${r.para ? `<p><b>Para:</b> ${esc(r.para)}${r.contato ? ` <span class="mudo">· ${esc(r.contato)}</span>` : ''}</p>` : ''}
         ${r.obs ? `<p class="pre mudo">${esc(r.obs)}</p>` : ''}
-        <div class="rot-prog"><div class="progresso"><span style="width:${oc.length ? Math.round(feitas / oc.length * 100) : 0}%"></span></div><small>${feitas} de ${oc.length} feitas${atrasadas ? ` · <b class="alerta-txt">${atrasadas} ${atrasadas > 1 ? 'atrasadas' : 'atrasada'}</b>` : ''}${prox ? ` · próxima: ${U.fmt(prox)} (${U.diaSemana(prox)})` : ''}</small></div>
+        <div class="rot-prog"><div class="progresso"><span style="width:${base.length ? Math.round(feitas / base.length * 100) : 0}%"></span></div><small>${feitas} de ${base.length} feitas${semFim ? ' até hoje' : ''}${atrasadas ? ` · <b class="alerta-txt">${atrasadas} ${atrasadas > 1 ? 'atrasadas' : 'atrasada'}</b>` : ''}${prox ? ` · próxima: ${U.fmt(prox)} (${U.diaSemana(prox)})` : ''}</small></div>
         <div class="rot-datas">${oc.slice(0, 120).map((d) => { const f = !!r.feitos?.[d], atr = !f && d < hoje; const cls = `rot-d ${f ? 'feita' : atr ? 'atrasada' : d === hoje ? 'hoje' : ''}`, tit = `${U.fmt(d, { ano: true })}: ${f ? 'feito' : atr ? 'atrasado' : 'a fazer'}`;
           return leitor ? `<span class="${cls}" title="${tit}">${U.fmt(d)}</span>` : `<button class="${cls}" data-acao="rotina-feito" data-id="${r.id}" data-d="${d}" title="${tit}">${f ? '✓ ' : ''}${U.fmt(d)}</button>`; }).join('')}${oc.length > 120 ? '<span class="mudo">…</span>' : ''}</div>
       </article>`;
@@ -1758,6 +1758,16 @@
         return tab(['Data', 'Publicação', 'Linha', 'Redes', 'Formato', 'n:Alcance', 'n:Interações'], lin) + (comRes.length ? `<p class="media-rel"><b>Média por publicação</b> (${comRes.length} com resultados importados): alcance ${med(alcanceDe)} e ${med(engaj)} interações.</p>` : '') + '<p class="mudo nota">Clique no título para abrir a publicação. Alcance usa o número de visualizações quando o alcance não existe (vídeos e episódios).</p>';
       })() : '<p class="mudo">Nenhuma publicação registrada.</p>'}</section>
       ` : `
+      ${(() => {
+        const ate = fim < U.hoje() ? fim : U.hoje();
+        const fixas = rotinas().map((r) => ({ r, oc: ocorrencias(r, ate).filter((d) => d >= ini) })).filter((x) => x.oc.length);
+        if (!fixas.length) return '';
+        return `<section class="junto"><h2>Produções fixas</h2><p class="mudo" data-texto="">Tarefas que se repetem toda semana ou todo mês. ✓ feito · ✗ não feito.</p>
+          ${fixas.map(({ r, oc }) => { const f = oc.filter((d) => r.feitos?.[d]);
+            return `<div class="fixa"><h3>${esc(r.titulo)}</h3><p data-texto="${esc(`${f.length} de ${oc.length} feitas (${descRotina(r).toLowerCase()}).${f.length < oc.length ? ` Não feitas: ${oc.filter((d) => !r.feitos?.[d]).map((d) => U.fmt(d)).join(', ')}.` : ''}`)}"><b>${f.length} de ${oc.length}</b> ${oc.length === 1 ? 'feita' : 'feitas'} no período <span class="mudo">· ${esc(descRotina(r))}</span></p>
+              <div class="fixa-datas">${oc.map((d) => `<span class="${r.feitos?.[d] ? 'ok' : 'nao'}">${r.feitos?.[d] ? '✓' : '✗'} ${U.fmt(d)}</span>`).join('')}</div></div>`; }).join('')}
+        </section>`;
+      })()}
       <section><h2>Próximos passos</h2>${editavel(k + ':proximos-dem', 'Combinados, prazos e ajustes no fluxo de solicitações para o próximo período…')}</section>
       `}`;
   }
