@@ -9,7 +9,7 @@
   const STATUS_POST = ['Ideia', 'Em produção', 'Pronto', 'Agendado', 'Publicado', 'Cancelado'];
   const STATUS_DEM = ['Nova', 'Aguardando informações', 'Em produção', 'Concluída', 'Cancelada'];
   const ABERTAS = ['Nova', 'Aguardando informações', 'Em produção'];
-  const VERSAO = '01/01/2027 · Idade e horários do Instagram';
+  const VERSAO = '01/01/2027 · Avaliações do Google (total)';
 
   const TIPOS = {
     evento: { nome: 'Divulgação de programação', prod: ['Arte de divulgação (feed)', 'Versão para stories', 'Lembrete na véspera ou no dia', 'Combinar cobertura do evento'] },
@@ -151,7 +151,7 @@
     Instagram: [['seguidores', 'Seguidores (fim do mês)'], ['novosSeguidores', 'Novos seguidores'], ['deixaramDeSeguir', 'Deixaram de seguir'], ['stories', 'Stories publicados'], ['alcance', 'Contas alcançadas'], ['visualizacoes', 'Visualizações'], ['interacoes', 'Interações'], ['visitasPerfil', 'Visitas ao perfil'], ['cliquesLink', 'Cliques no link']],
     Facebook: [['seguidores', 'Seguidores (fim do mês)'], ['novosSeguidores', 'Novos seguidores'], ['deixaramDeSeguir', 'Deixaram de seguir'], ['stories', 'Stories publicados'], ['alcance', 'Alcance (espectadores)'], ['visualizacoes', 'Visualizações'], ['interacoes', 'Interações com o conteúdo'], ['visitasPerfil', 'Visitas à página'], ['cliquesLink', 'Cliques no link']],
     YouTube: [['seguidores', 'Inscritos (fim do mês)'], ['novosSeguidores', 'Novos inscritos'], ['visualizacoes', 'Visualizações'], ['horas', 'Horas assistidas'], ['aoVivo', 'Pico de pessoas ao vivo']],
-    Google: [['visualizacoes', 'Visualizações do perfil'], ['viewsPesquisa', 'Vistos na Pesquisa Google'], ['viewsMaps', 'Vistos no Google Maps'], ['pesquisas', 'Pesquisas que mostraram a igreja'], ['interacoes', 'Interações'], ['rotas', 'Pedidos de rota'], ['ligacoes', 'Ligações'], ['cliquesSite', 'Cliques no site'], ['avaliacoes', 'Novas avaliações'], ['nota', 'Nota média (estrelas)']],
+    Google: [['visualizacoes', 'Visualizações do perfil'], ['viewsPesquisa', 'Vistos na Pesquisa Google'], ['viewsMaps', 'Vistos no Google Maps'], ['pesquisas', 'Pesquisas que mostraram a igreja'], ['interacoes', 'Interações'], ['rotas', 'Pedidos de rota'], ['ligacoes', 'Ligações'], ['cliquesSite', 'Cliques no site'], ['avaliacoes', 'Avaliações no Google (total)'], ['nota', 'Nota média (estrelas)']],
     Spotify: [['seguidores', 'Seguidores (fim do mês)'], ['novosSeguidores', 'Novos seguidores'], ['reproducoes', 'Reproduções'], ['ouvintes', 'Ouvintes']],
   };
   // O que cada número quer dizer, em linguagem simples (aparece junto da métrica nos relatórios)
@@ -186,13 +186,13 @@
     'Google:rotas': 'Pessoas que pediram o caminho até a igreja: é o sinal mais forte de visita.',
     'Google:ligacoes': 'Ligações feitas a partir do perfil no Google.',
     'Google:cliquesSite': 'Cliques no botão do site da igreja.',
-    'Google:avaliacoes': 'Avaliações novas recebidas no período.',
+    'Google:avaliacoes': 'Total de avaliações que o perfil tem no Google no fim do período.',
     'Google:nota': 'Nota média das avaliações, de 1 a 5 estrelas.',
   });
   // Redes com métricas: as de conteúdo + o Google Meu Negócio (que não entra em posts e demandas)
   const REDES_MET = () => [...db.config.redes, ...(db.config.redes.includes('Google') ? [] : ['Google'])];
   const nomeRede = (r) => (r === 'Google' ? 'Google Meu Negócio' : r);
-  const NAO_SOMA = ['nota'];
+  const NAO_SOMA = ['nota', 'avaliacoes'];
   const explica = (rede, c) => EXPLICA[rede + ':' + c] || EXPLICA[c] || '';
   const camposMet = (rede) => MET_REDES[rede] || [['seguidores', 'Seguidores (fim do mês)'], ['alcance', 'Alcance'], ['visualizacoes', 'Visualizações'], ['interacoes', 'Interações']];
 
