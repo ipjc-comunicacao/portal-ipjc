@@ -9,7 +9,7 @@
   const STATUS_POST = ['Ideia', 'Em produção', 'Pronto', 'Agendado', 'Publicado', 'Cancelado'];
   const STATUS_DEM = ['Nova', 'Aguardando informações', 'Em produção', 'Concluída', 'Cancelada'];
   const ABERTAS = ['Nova', 'Aguardando informações', 'Em produção'];
-  const VERSAO = '01/01/2027 · Avaliações do Google (total)';
+  const VERSAO = '01/01/2027 · Link dos melhores posts no relatório';
 
   const TIPOS = {
     evento: { nome: 'Divulgação de programação', prod: ['Arte de divulgação (feed)', 'Versão para stories', 'Lembrete na véspera ou no dia', 'Combinar cobertura do evento'] },
@@ -1063,7 +1063,7 @@
     const ord = [...posts].sort((a, b) => engaj(b) - engaj(a) || (Number(b.metricas?.alcance) || 0) - (Number(a.metricas?.alcance) || 0));
     const l = limite ? ord.slice(0, limite) : ord;
     return `<table class="tabela"><thead><tr><th>Data</th><th>Post</th><th>Formato</th><th class="n">Alcance</th><th class="n">Interações</th><th class="n">Salv.</th><th class="n">Compart.</th></tr></thead><tbody>
-      ${l.map((p) => `<tr><td class="nw">${U.fmt(p.data)}</td><td><button class="link" data-acao="editar-post" data-id="${p.id}">${esc(p.titulo)}</button><small class="mudo"> ${esc((p.redes || []).join(', '))}</small></td><td>${esc(p.formato || '')}</td><td class="n">${U.num(p.metricas?.alcance)}</td><td class="n">${U.num(engaj(p))}</td><td class="n">${U.num(p.metricas?.salvamentos)}</td><td class="n">${U.num(p.metricas?.compartilhamentos)}</td></tr>`).join('')}</tbody></table>`;
+      ${l.map((p) => `<tr><td class="nw">${U.fmt(p.data)}</td><td><button class="link" data-acao="editar-post" data-id="${p.id}">${esc(p.titulo)}</button><small class="mudo"> ${esc((p.redes || []).join(', '))}</small>${(() => { const ls = String(p.link || '').split(/[\s,;]+/).filter((u) => /^https?:\/\//.test(u)); return ls.length ? `<br><small class="links-rel">${ls.map((u) => `<a href="${esc(u)}" target="_blank" rel="noopener">Ver post${ls.length > 1 ? ` (${/facebook|fb\./.test(u) ? 'Facebook' : /instagram/.test(u) ? 'Instagram' : /youtu/.test(u) ? 'YouTube' : 'link'})` : ''}</a>`).join(' · ')}</small>` : ''; })()}</td><td>${esc(p.formato || '')}</td><td class="n">${U.num(p.metricas?.alcance)}</td><td class="n">${U.num(engaj(p))}</td><td class="n">${U.num(p.metricas?.salvamentos)}</td><td class="n">${U.num(p.metricas?.compartilhamentos)}</td></tr>`).join('')}</tbody></table>`;
   }
   function resumoPorChave(posts) {
     if (posts.length < 2) return '';
