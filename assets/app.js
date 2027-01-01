@@ -9,7 +9,7 @@
   const STATUS_POST = ['Ideia', 'Em produção', 'Pronto', 'Agendado', 'Publicado', 'Cancelado'];
   const STATUS_DEM = ['Nova', 'Aguardando informações', 'Em produção', 'Concluída', 'Cancelada'];
   const ABERTAS = ['Nova', 'Aguardando informações', 'Em produção'];
-  const VERSAO = '31/12/2026 · Salvar junta alterações de outro aparelho';
+  const VERSAO = '01/01/2027 · Métricas de dezembro';
 
   const TIPOS = {
     evento: { nome: 'Divulgação de programação', prod: ['Arte de divulgação (feed)', 'Versão para stories', 'Lembrete na véspera ou no dia', 'Combinar cobertura do evento'] },
@@ -1593,7 +1593,8 @@
         : `<div class="graficos">${redesSeg.filter((r) => mesesSeg.filter((m) => temNum(reg(r, m).seguidores)).length > 1).map((r) => UI.barras(mesesSeg.map((m) => ({ rotulo: U.MESES[+m.slice(5) - 1].slice(0, 3), dica: U.nomeMes(m), valor: reg(r, m).seguidores })), { titulo: r, altura: 140 })).join('')}</div>`}</section>`;
     return `${cabRel('Relatório de redes sociais', U.nomeMesCap(mes))}
       <section><h2>Resumo</h2><div class="kpis rel">
-        <div class="kpi"><strong>${posts.length}</strong><span>publicações</span></div>
+        <div class="kpi"><strong>${posts.filter((p) => p.formato !== 'Stories').length}</strong><span>posts e vídeos publicados</span></div>
+        ${(() => { const im = db.config.redes.map((r) => reg(r, mes).stories).filter(temNum).map(Number); const st = im.length ? Math.max(...im) : posts.filter((p) => p.formato === 'Stories').reduce((t, p) => t + (+p.qtdStories || 0), 0); return st ? `<div class="kpi"><strong>${U.num(st)}</strong><span>stories publicados</span></div>` : ''; })()}
         ${db.config.redes.filter((r) => temNum(reg(r, mes).seguidores)).map((r) => { const v = reg(r, mes).seguidores; const d = v !== '' && v != null && reg(r, ant).seguidores ? v - reg(r, ant).seguidores : null; return `<div class="kpi"><strong>${U.num(v)}</strong><span>${r === 'YouTube' ? 'inscritos' : 'seguidores'} no ${esc(r)}${d != null ? ` (${d >= 0 ? '+' : ''}${U.num(d)})` : ''}</span></div>`; }).join('')}
       </div>${notaSeguidores(mes, mes)}</section>
       ${meta.length ? `<section><h2>Instagram e Facebook</h2>${meta.map(tabelaRede).join('')}</section>` : ''}
