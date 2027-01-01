@@ -9,7 +9,7 @@
   const STATUS_POST = ['Ideia', 'Em produção', 'Pronto', 'Agendado', 'Publicado', 'Cancelado'];
   const STATUS_DEM = ['Nova', 'Aguardando informações', 'Em produção', 'Concluída', 'Cancelada'];
   const ABERTAS = ['Nova', 'Aguardando informações', 'Em produção'];
-  const VERSAO = '01/01/2027 · Resumo do relatório em uma linha';
+  const VERSAO = '01/01/2027 · Idade e horários do Instagram';
 
   const TIPOS = {
     evento: { nome: 'Divulgação de programação', prod: ['Arte de divulgação (feed)', 'Versão para stories', 'Lembrete na véspera ou no dia', 'Combinar cobertura do evento'] },
@@ -1624,7 +1624,7 @@
     const pub = db.publico || {}, redes = [...db.config.redes.filter((r) => pub[r]), ...Object.keys(pub).filter((r) => !db.config.redes.includes(r))].filter((r) => pub[r] && ((pub[r].cidades || []).length || (pub[r].idade || []).length || pub[r].genero));
     if (!redes.length) return '';
     const cartoes = redes.map((r) => { const x = pub[r]; const idade = x.idade || [];
-      let mul = null; if (idade.length) { const tot = idade.reduce((s, [, w, m]) => s + (Number(w) || 0) + (Number(m) || 0), 0) || 100; mul = idade.reduce((s, [, w]) => s + (Number(w) || 0), 0) / tot * 100; } else if (x.genero) mul = Number(x.genero[0]);
+      let mul = null; if (x.genero) mul = Number(x.genero[0]); else if (idade.length) { const tot = idade.reduce((s, [, w, m]) => s + (Number(w) || 0) + (Number(m) || 0), 0) || 100; mul = idade.reduce((s, [, w]) => s + (Number(w) || 0), 0) / tot * 100; }
       const faixas = idade.map(([f, w, m]) => [f, (Number(w) || 0) + (Number(m) || 0)]); const maxF = Math.max(...faixas.map((f) => f[1]), 1);
       const principal = faixas.length ? faixas.reduce((a, b) => (b[1] > a[1] ? b : a)) : null;
       const cid = (x.cidades || []).slice(0, 5); const pais = (x.paises || [])[0];
@@ -1633,6 +1633,7 @@
           <div class="pb-genero" data-texto="${esc(`Gênero: ${pct(mul)} mulheres e ${pct(100 - mul)} homens.`)}"><span class="pb-m" style="width:${mul}%"></span><span class="pb-h" style="width:${100 - mul}%"></span></div>
           <div class="pb-leg"><span><i class="pb-m"></i>Mulheres <b>${pct(mul)}</b></span><span><i class="pb-h"></i>Homens <b>${pct(100 - mul)}</b></span></div></div>` : ''}
         ${faixas.length ? `<div class="pb-bloco"><b class="pb-tit">Idade</b><p class="pb-ajuda" data-texto="${esc(`Idade (maior grupo: ${principal[0]} anos):`)}">A maior parte tem entre <b>${esc(principal[0])} anos</b>.</p>${barrasPub(faixas.map(([f, v]) => [f + ' anos', v]), maxF)}</div>` : ''}
+        ${x.horarios ? `<div class="pb-bloco"><b class="pb-tit">Quando estão mais on-line</b><p class="pb-ajuda" data-texto="${esc('Quando estão mais on-line: ' + x.horarios)}">${esc(x.horarios)}</p></div>` : ''}
         ${cid.length ? `<div class="pb-bloco"><b class="pb-tit">Principais cidades</b><p class="pb-ajuda" data-texto="Principais cidades:">De onde são as pessoas que seguem.</p>${barrasPub(cid, Math.max(...cid.map((c) => Number(c[1])), 1))}</div>` : ''}
         ${pais ? `<p class="pb-ajuda" data-texto="${esc(`${pct(pais[1])} no ${pais[0]}.`)}"><b>${pct(pais[1])}</b> estão no ${esc(pais[0])}${(x.paises || []).length > 1 ? `; os demais, em ${(x.paises || []).slice(1, 3).map((p) => esc(p[0])).join(', ')} e outros países` : ''}.</p>` : ''}
       </div>`; });
