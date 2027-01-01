@@ -9,7 +9,7 @@
   const STATUS_POST = ['Ideia', 'Em produção', 'Pronto', 'Agendado', 'Publicado', 'Cancelado'];
   const STATUS_DEM = ['Nova', 'Aguardando informações', 'Em produção', 'Concluída', 'Cancelada'];
   const ABERTAS = ['Nova', 'Aguardando informações', 'Em produção'];
-  const VERSAO = '01/01/2027 · Link dos melhores posts no relatório';
+  const VERSAO = '02/01/2027 · Relatório mensal reorganizado';
 
   const TIPOS = {
     evento: { nome: 'Divulgação de programação', prod: ['Arte de divulgação (feed)', 'Versão para stories', 'Lembrete na véspera ou no dia', 'Combinar cobertura do evento'] },
@@ -149,7 +149,7 @@
 
   const MET_REDES = {
     Instagram: [['seguidores', 'Seguidores (fim do mês)'], ['novosSeguidores', 'Novos seguidores'], ['deixaramDeSeguir', 'Deixaram de seguir'], ['stories', 'Stories publicados'], ['alcance', 'Contas alcançadas'], ['visualizacoes', 'Visualizações'], ['interacoes', 'Interações'], ['visitasPerfil', 'Visitas ao perfil'], ['cliquesLink', 'Cliques no link']],
-    Facebook: [['seguidores', 'Seguidores (fim do mês)'], ['novosSeguidores', 'Novos seguidores'], ['deixaramDeSeguir', 'Deixaram de seguir'], ['stories', 'Stories publicados'], ['alcance', 'Alcance (espectadores)'], ['visualizacoes', 'Visualizações'], ['interacoes', 'Interações com o conteúdo'], ['visitasPerfil', 'Visitas à página'], ['cliquesLink', 'Cliques no link']],
+    Facebook: [['seguidores', 'Seguidores'], ['novosSeguidores', 'Novos seguidores'], ['deixaramDeSeguir', 'Deixaram de seguir'], ['stories', 'Stories publicados'], ['alcance', 'Alcance (espectadores)'], ['visualizacoes', 'Visualizações'], ['interacoes', 'Interações com o conteúdo'], ['visitasPerfil', 'Visitas à página'], ['cliquesLink', 'Cliques no link']],
     YouTube: [['seguidores', 'Inscritos (fim do mês)'], ['novosSeguidores', 'Novos inscritos'], ['visualizacoes', 'Visualizações'], ['horas', 'Horas assistidas'], ['aoVivo', 'Pico de pessoas ao vivo']],
     Google: [['visualizacoes', 'Visualizações do perfil'], ['viewsPesquisa', 'Vistos na Pesquisa Google'], ['viewsMaps', 'Vistos no Google Maps'], ['pesquisas', 'Pesquisas que mostraram a igreja'], ['interacoes', 'Interações'], ['rotas', 'Pedidos de rota'], ['ligacoes', 'Ligações'], ['cliquesSite', 'Cliques no site'], ['avaliacoes', 'Avaliações no Google (total)'], ['nota', 'Nota média (estrelas)']],
     Spotify: [['seguidores', 'Seguidores (fim do mês)'], ['novosSeguidores', 'Novos seguidores'], ['reproducoes', 'Reproduções'], ['ouvintes', 'Ouvintes']],
@@ -1063,7 +1063,7 @@
     const ord = [...posts].sort((a, b) => engaj(b) - engaj(a) || (Number(b.metricas?.alcance) || 0) - (Number(a.metricas?.alcance) || 0));
     const l = limite ? ord.slice(0, limite) : ord;
     return `<table class="tabela"><thead><tr><th>Data</th><th>Post</th><th>Formato</th><th class="n">Alcance</th><th class="n">Interações</th><th class="n">Salv.</th><th class="n">Compart.</th></tr></thead><tbody>
-      ${l.map((p) => `<tr><td class="nw">${U.fmt(p.data)}</td><td><button class="link" data-acao="editar-post" data-id="${p.id}">${esc(p.titulo)}</button><small class="mudo"> ${esc((p.redes || []).join(', '))}</small>${(() => { const ls = String(p.link || '').split(/[\s,;]+/).filter((u) => /^https?:\/\//.test(u)); return ls.length ? `<br><small class="links-rel">${ls.map((u) => `<a href="${esc(u)}" target="_blank" rel="noopener">Ver post${ls.length > 1 ? ` (${/facebook|fb\./.test(u) ? 'Facebook' : /instagram/.test(u) ? 'Instagram' : /youtu/.test(u) ? 'YouTube' : 'link'})` : ''}</a>`).join(' · ')}</small>` : ''; })()}</td><td>${esc(p.formato || '')}</td><td class="n">${U.num(p.metricas?.alcance)}</td><td class="n">${U.num(engaj(p))}</td><td class="n">${U.num(p.metricas?.salvamentos)}</td><td class="n">${U.num(p.metricas?.compartilhamentos)}</td></tr>`).join('')}</tbody></table>`;
+      ${l.map((p) => `<tr><td class="nw">${U.fmt(p.data)}</td><td><button class="link" data-acao="editar-post" data-id="${p.id}">${esc(p.titulo)}</button><small class="mudo"> ${esc((p.redes || []).join(', '))}</small>${(() => { const ls = String(p.link || '').split(/[\s,;]+/).filter((u) => /^https?:\/\//.test(u)); return ls.length ? `<br><small class="links-rel links-post">${ls.map((u) => `<a href="${esc(u)}" target="_blank" rel="noopener">Ver post${ls.length > 1 ? ` (${/facebook|fb\./.test(u) ? 'Facebook' : /instagram/.test(u) ? 'Instagram' : /youtu/.test(u) ? 'YouTube' : 'link'})` : ''}</a>`).join(' · ')}</small>` : ''; })()}</td><td>${esc(p.formato || '')}</td><td class="n">${U.num(p.metricas?.alcance)}</td><td class="n">${U.num(engaj(p))}</td><td class="n">${U.num(p.metricas?.salvamentos)}</td><td class="n">${U.num(p.metricas?.compartilhamentos)}</td></tr>`).join('')}</tbody></table>`;
   }
   function resumoPorChave(posts) {
     if (posts.length < 2) return '';
@@ -1585,7 +1585,7 @@
     // Evolução de seguidores: tabela com os meses que têm registro; gráfico só para redes com 2 ou mais meses
     const mesesSeg = ultimos.filter((m) => db.config.redes.some((r) => temNum(reg(r, m).seguidores)));
     const redesSeg = db.config.redes.filter((r) => mesesSeg.some((m) => temNum(reg(r, m).seguidores)));
-    const evolucao = !mesesSeg.length ? '' : `<section class="${mesesSeg.length < 2 ? 'nao-imprime' : ''}"><h2>Evolução de seguidores</h2>
+    const evolucao = mesesSeg.length < 2 ? '' : `<section class="${mesesSeg.length < 2 ? 'nao-imprime' : ''}"><h2>Evolução de seguidores</h2>
       <div class="mets">${redesSeg.map((r) => { const vs = mesesSeg.map((m) => [m, reg(r, m).seguidores]).filter(([, v]) => temNum(v)); const [m0, v0] = vs[0], [m1, v1] = vs[vs.length - 1]; const d = vs.length > 1 ? v1 - v0 : null;
         const rot = (m) => `${U.MESES[+m.slice(5) - 1].slice(0, 3).toLowerCase()}/${m.slice(2, 4)}`;
         return cartaoMet(U.num(v1), `${r === 'YouTube' ? 'Inscritos' : 'Seguidores'} no ${r}`, d == null ? `Registrado em ${rot(m1)}.` : `${d >= 0 ? '+' : ''}${U.num(d)} desde ${rot(m0)}.`, vs.length > 1 ? vs.map(([m, v]) => `${rot(m)} ${U.num(v)}`).join(' · ') : ''); }).join('')}</div>
@@ -1598,13 +1598,13 @@
         ${db.config.redes.filter((r) => temNum(reg(r, mes).seguidores)).map((r) => { const v = reg(r, mes).seguidores; const d = v !== '' && v != null && reg(r, ant).seguidores ? v - reg(r, ant).seguidores : null; return `<div class="kpi"><strong>${U.num(v)}</strong><span>${r === 'YouTube' ? 'inscritos' : 'seguidores'} no ${esc(r)}${d != null ? ` (${d >= 0 ? '+' : ''}${U.num(d)})` : ''}</span></div>`; }).join('')}
       </div>${notaSeguidores(mes, mes)}</section>
       ${meta.length ? `<section><h2>Instagram e Facebook</h2>${meta.map(tabelaRede).join('')}</section>` : ''}
+      ${publicoHTML() ? `<section><h2>Quem nos acompanha</h2>${publicoHTML()}</section>` : ''}
       <section><h2>Posts com melhor desempenho</h2>${tabelaPosts(posts, 5)}</section>
       ${resumoPorChave(posts) ? `<section><h2>O que funcionou melhor</h2>${resumoPorChave(posts)}</section>` : ''}
       ${outras.length ? `<section><h2>${esc(listaNomes(outras))}</h2>${outras.map(tabelaRede).join('')}</section>` : ''}
       ${google ? `<section><h2>Google Meu Negócio</h2><p class="mudo nota">Como as pessoas encontram a igreja quando procuram no Google e no Google Maps.</p>${tabelaRede('Google').replace(/^<h3>[^<]*<\/h3>/, '')}</section>` : ''}
       ${semDados.length ? `<p class="mudo nota">Sem números registrados neste mês: ${semDados.map((r) => esc(nomeRede(r))).join(', ')}.</p>` : ''}
       ${evolucao}
-      ${publicoHTML() ? `<section><h2>Quem nos acompanha</h2>${publicoHTML()}</section>` : ''}
       <section class="${n.funcionou || n.naoFuncionou || n.proximos ? '' : 'nao-imprime'}"><h2>Análise</h2>
         <h3>O que deu certo</h3><p class="pre">${esc(n.funcionou || '—')}</p>
         <h3>O que não funcionou</h3><p class="pre">${esc(n.naoFuncionou || '—')}</p>
